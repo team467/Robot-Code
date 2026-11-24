@@ -2,7 +2,7 @@
     "fileName": "REVLib.json",
     "name": "REVLib",
     "version": "2027.0.0-alpha-8",
-    "wpilibYear": "2027_alpha7",
+    "wpilibYear": "2027_alpha8",
     "uuid": "3f48eb8c-50fe-43a6-9cb7-44c86353c4cb",
     "mavenUrls": [
         "https://maven.revrobotics.com/"
