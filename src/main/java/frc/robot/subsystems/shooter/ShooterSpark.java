@@ -5,6 +5,7 @@ import static frc.robot.Schematic.shooterBottomRightMotorCanId;
 import static frc.robot.Schematic.shooterTopLeftMotorCanId;
 import static frc.robot.Schematic.shooterTopRightMotorCanId;
 import static frc.robot.subsystems.shooter.ShooterConstants.CURRENT_LIMIT;
+import static frc.robot.subsystems.shooter.ShooterConstants.GEAR_RATIO;
 import static frc.robot.subsystems.shooter.ShooterConstants.IDLE_MODE;
 import static frc.robot.subsystems.shooter.ShooterConstants.KA;
 import static frc.robot.subsystems.shooter.ShooterConstants.KS;
@@ -21,10 +22,11 @@ import com.revrobotics.spark.SparkLowLevel.ControlType;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkMaxConfig;
+import frc.lib.mechanisms.flywheels.SparkFlywheelSim;
 import frc.robot.Bindings;
-import java.util.Optional;
+import frc.robot.Constants;
+import frc.robot.Constants.RobotType;
 import org.wpilib.command3.Mechanism;
-import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.StateMachine;
 import org.wpilib.command3.StateMachine.State;
 import org.wpilib.epilogue.Logged;
@@ -40,7 +42,7 @@ public class ShooterSpark implements Shooter, Mechanism {
   private final SparkMax bottomRightMotor;
   private final SparkClosedLoopController controller;
 
-  public ShooterSpark(Optional<ShooterSim> sim) {
+  public ShooterSpark() {
     topLeftMotor = new SparkMax(CAN_D0, shooterTopLeftMotorCanId, MotorType.kBrushless);
     topRightMotor = new SparkMax(CAN_D0, shooterTopRightMotorCanId, MotorType.kBrushless);
     bottomLeftMotor = new SparkMax(CAN_D0, shooterBottomLeftMotorCanId, MotorType.kBrushless);
@@ -71,9 +73,8 @@ public class ShooterSpark implements Shooter, Mechanism {
         ResetMode.kResetSafeParameters,
         PersistMode.kPersistParameters);
 
-    if (sim.isPresent()) {
-      sim.get().init(bottomLeftMotor);
-      Scheduler.getDefault().addPeriodic(sim.get()::getPeriodic);
+    if (Constants.getRobot() == RobotType.ROBOT_SIMBOT) {
+      new SparkFlywheelSim(bottomLeftMotor, 0.02, GEAR_RATIO, 4);
     }
   }
 

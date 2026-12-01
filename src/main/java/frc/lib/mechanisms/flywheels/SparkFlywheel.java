@@ -38,6 +38,10 @@ public class SparkFlywheel implements ReversibleFlywheel, Mechanism {
     runVolts = voltage;
   }
 
+  public void simulate(double j, double gearRatio) {
+    new SparkFlywheelSim(spark, j, gearRatio, 1);
+  }
+
   public void reconfigure(boolean invert, Voltage voltage, Current currentLimit) {
     SparkMaxConfig config = new SparkMaxConfig();
     config.inverted(invert).voltageCompensation(12).idleMode(IdleMode.kCoast)
