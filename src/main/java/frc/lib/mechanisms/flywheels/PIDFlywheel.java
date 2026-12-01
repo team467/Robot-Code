@@ -1,40 +1,46 @@
 package frc.lib.mechanisms.flywheels;
 
-import static org.wpilib.units.Units.Minute;
-import static org.wpilib.units.Units.Revolution;
+import static org.wpilib.units.Units.RPM;
 import static org.wpilib.units.Units.Volts;
 
 import java.util.function.Consumer;
-import org.wpilib.command3.Coroutine;
+import java.util.function.Supplier;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.epilogue.Logged;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 
-abstract public class PIDFlywheel implements ControlledFlywheel, Mechanism {
+@Logged
+public class PIDFlywheel implements ControlledFlywheel, Mechanism {
 
   private final PIDController pid;
+  private final Consumer<Voltage> setVoltage;
+  private final Supplier<AngularVelocity> getVelocity;
+  private AngularVelocity setpoint;
 
-  protected PIDFlywheel(double kp, double kd, double ki) {
+  public PIDFlywheel(double kp, double kd, double ki,
+      Consumer<Voltage> setVoltage, Supplier<AngularVelocity> getVelocity) {
     pid = new PIDController(kp, ki, kd);
+    this.setVoltage = setVoltage;
+    this.getVelocity = getVelocity;
   }
 
-  protected Consumer<Coroutine> stopCoro() {
-    return _ -> setVoltage(Volts.zero());
+  @Override
+  public boolean atSetpoint() {
+    return setpoint != null && getVelocity.get().equals(setpoint);
   }
 
-  protected Consumer<Coroutine> runAtVelocityCoro(AngularVelocity setpoint) {
-    return _ -> setVoltage(
-        Volts.of(
-            pid.calculate(
-                getVelocity().in(Revolution.per(Minute)),
-                setpoint.in(Revolution.per(Minute))
-            )
-        )
-    );
+  @Override
+  public void stop() {
+    setpoint = null;
+    pid.reset();
+    setVoltage.accept(Volts.zero());
   }
 
-  abstract protected void setVoltage(Voltage volts);
-
-  abstract protected AngularVelocity getVelocity();
+  @Override
+  public void runAtVelocity(AngularVelocity setpoint) {
+    this.setpoint = setpoint;
+    setVoltage.accept(Volts.of(pid.calculate(getVelocity.get().in(RPM), setpoint.in(RPM))));
+  }
 }
