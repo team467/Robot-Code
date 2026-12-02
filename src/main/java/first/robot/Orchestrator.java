@@ -21,10 +21,14 @@ import first.robot.util.AllianceFlipUtil;
 import first.robot.util.ShooterLeadCompensator;
 import first.robot.util.Zone;
 import first.robot.util.Zone.Tuple2d;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.Coroutine;
+import org.wpilib.command3.NeedsNameBuilderStage;
 import org.wpilib.command3.ParallelGroupBuilder;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
@@ -34,6 +38,9 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.util.Units;
+import org.wpilib.sysid.SysIdRoutineLog;
+import org.wpilib.system.Timer;
+import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 
 public class Orchestrator {
@@ -263,7 +270,7 @@ public class Orchestrator {
               coroutine.waitUntil(shooter::isReadyToShoot, Seconds.of(FEED_SPINUP_TIMEOUT));
               if (shooterSpinning()) {
                 coroutine.await(
-                    indexer.run().until(() -> !shooterSpinning()).named("feedUp.run"));
+                    runIndexer().until(() -> !shooterSpinning()).named("feedUp.run"));
               }
             })
         .named("feedUp");
@@ -278,7 +285,7 @@ public class Orchestrator {
               coroutine.await(
                   new ParallelGroupBuilder()
                       .requiring(feedUp())
-                      .optional(intake.slowlyBringInThenShake())
+                      .optional(slowlyBringInThenShake())
                       .named("shoot.feedAndCollapse"));
             })
         .named("shoot");
@@ -289,24 +296,24 @@ public class Orchestrator {
   }
 
   public Command spinUpShooterTest() {
-    return shooter.setTargetVelocity(() -> RPM.of(testRpm.get()));
+    return setShooterVelocity(() -> RPM.of(testRpm.get()));
   }
 
   public Command spinUpShooterDistance(Supplier<Distance> targetDistance) {
-    return shooter.setTargetVelocity(shooter.calculateSetpoint(targetDistance));
+    return setShooterVelocity(shooter.calculateSetpoint(targetDistance));
   }
 
   public Command spinUpShooterHub() {
-    return shooter.setTargetVelocity(RPM.of(CLOSE_HUB_SHOOTER_RPM));
+    return setShooterVelocity(RPM.of(CLOSE_HUB_SHOOTER_RPM));
   }
 
   public Command spinUpShooter(double velocityRPM) {
-    return shooter.setTargetVelocity(RPM.of(velocityRPM));
+    return setShooterVelocity(RPM.of(velocityRPM));
   }
 
   public Command shootWhileRetractingIntake(Command shooterCommand) {
     return Command.parallel(
-            intake.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS), shooterCommand, feedUp())
+            extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS), shooterCommand, feedUp())
         .named("shootWhileRetractingIntake");
   }
 
@@ -331,7 +338,7 @@ public class Orchestrator {
   }
 
   public Command spinUpShooterWhileDriving() {
-    return shooter.setTargetVelocity(
+    return setShooterVelocity(
         shooter.calculateSetpoint(this.getShootWhileDrivingResultDistance()));
   }
 
@@ -352,6 +359,473 @@ public class Orchestrator {
   }
 
   public Command stopShootingAuto() {
-    return Command.parallel(indexer.stop(), shooter.stop()).named("stopShootingAuto");
+    return Command.parallel(stopIndexer(), stopShooter()).named("stopShootingAuto");
+  }
+
+  public Command shootAt(Pose2d targetPose) {
+    return Command.noRequirements(
+            coroutine -> {
+              coroutine.await(drive.aimAt(targetPose));
+
+              coroutine.fork(
+                  shootAtHub(
+                      () ->
+                          Meters.of(
+                              drive
+                                  .getPose()
+                                  .transformBy(kShooterOffsetFromRobotCenter)
+                                  .getTranslation()
+                                  .getDistance(targetPose.getTranslation()))));
+              coroutine.waitUntil(shooter::isReadyToShoot, Seconds.of(1.0));
+              coroutine.awaitAll(agitate(), runIndexer());
+            })
+        .named("Robot.ShootAt[" + targetPose + "]");
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Mechanism commands
+  //
+  // Mechanisms only expose actions (void methods that request a state). Every command that uses
+  // those actions, single-action or multi-action, is built here.
+  // ---------------------------------------------------------------------------------------------
+
+  /**
+   * Requests the idle state of every mechanism directly. Commands that require a mechanism cannot
+   * run while the robot is disabled, so the idle commands cannot do this themselves; Robot calls
+   * this every loop while disabled so nothing is left requesting motion when the robot re-enables.
+   */
+  public void requestIdleStates() {
+    indexer.stop();
+    magicCarpet.stop();
+    shooter.stop();
+    intake.stopRollers();
+    holdIntakeExtend();
+  }
+
+  // Indexer
+
+  public Command indexerIdle() {
+    return indexer
+        .run(
+            coroutine -> {
+              indexer.stop();
+              coroutine.park();
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("Indexer.Idle");
+  }
+
+  public Command runIndexer() {
+    return indexer
+        .run(
+            coroutine -> {
+              indexer.feed();
+              coroutine.park();
+            })
+        .named("run");
+  }
+
+  public Command reverseIndexer() {
+    return indexer
+        .run(
+            coroutine -> {
+              indexer.reverse();
+              coroutine.park();
+            })
+        .named("reverse");
+  }
+
+  public Command stopIndexer() {
+    return indexer
+        .run(
+            coroutine -> {
+              indexer.stop();
+              coroutine.park();
+            })
+        .named("stop");
+  }
+
+  // Magic carpet
+
+  public Command magicCarpetIdle() {
+    return magicCarpet
+        .run(
+            coroutine -> {
+              magicCarpet.stop();
+              coroutine.park();
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("MagicCarpet.Idle");
+  }
+
+  public Command runMagicCarpetWhile(BooleanSupplier shouldRun) {
+    return magicCarpet
+        .run(
+            coroutine -> {
+              while (true) {
+                if (shouldRun.getAsBoolean()) {
+                  magicCarpet.runBelt();
+                } else {
+                  magicCarpet.stop();
+                }
+                coroutine.yield();
+              }
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("MagicCarpet.RunWhile");
+  }
+
+  public Command runMagicCarpet() {
+    return magicCarpet
+        .run(
+            coroutine -> {
+              magicCarpet.runBelt();
+              coroutine.park();
+            })
+        .named("start");
+  }
+
+  // Shooter
+
+  private static final double SYSID_RAMP_RATE = 1.0;
+  private static final double SYSID_STEP_VOLTAGE = 7.0;
+  private static final double SYSID_TIMEOUT = 10.0;
+
+  public Command shooterIdle() {
+    return shooter
+        .run(
+            coroutine -> {
+              shooter.stop();
+              coroutine.park();
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("Shooter.Idle");
+  }
+
+  public Command stopShooter() {
+    return shooter.run(coroutine -> shooter.stop()).named("shooter_stop_please");
+  }
+
+  public Command setShooterVoltage(double volts) {
+    return shooter
+        .run(
+            coroutine -> {
+              shooter.setVoltage(volts);
+              coroutine.park();
+            })
+        .named("Shooter.SetVoltage");
+  }
+
+  public Command setShooterVelocity(Supplier<AngularVelocity> velocity) {
+    return shooter
+        .run(
+            coroutine -> {
+              while (true) {
+                shooter.setTargetVelocity(velocity.get());
+                coroutine.yield();
+              }
+            })
+        .named("setTargetVelocity");
+  }
+
+  public Command setShooterVelocity(AngularVelocity velocity) {
+    return shooter
+        .run(
+            coroutine -> {
+              shooter.setTargetVelocity(velocity);
+              coroutine.park();
+            })
+        .named("setTargetVelocity");
+  }
+
+  public Command shootAtHub(Supplier<Distance> targetDistance) {
+    Supplier<AngularVelocity> setpoint = shooter.calculateSetpoint(targetDistance);
+    return shooter
+        .run(
+            coroutine -> {
+              while (true) {
+                shooter.setTargetVelocity(setpoint.get());
+                coroutine.yield();
+              }
+            })
+        .named("Shooter.ShootAtHub");
+  }
+
+  public Command shooterSysIdQuasistatic(Shooter.SysIdDirection direction) {
+    SysIdRoutineLog.State state =
+        direction == Shooter.SysIdDirection.FORWARD
+            ? SysIdRoutineLog.State.QUASISTATIC_FORWARD
+            : SysIdRoutineLog.State.QUASISTATIC_REVERSE;
+    double sign = direction == Shooter.SysIdDirection.FORWARD ? 1.0 : -1.0;
+    return shooterSysIdTest(state, time -> sign * SYSID_RAMP_RATE * time)
+        .named("Shooter.SysIdQuasistatic");
+  }
+
+  public Command shooterSysIdDynamic(Shooter.SysIdDirection direction) {
+    SysIdRoutineLog.State state =
+        direction == Shooter.SysIdDirection.FORWARD
+            ? SysIdRoutineLog.State.DYNAMIC_FORWARD
+            : SysIdRoutineLog.State.DYNAMIC_REVERSE;
+    double sign = direction == Shooter.SysIdDirection.FORWARD ? 1.0 : -1.0;
+    return shooterSysIdTest(state, time -> sign * SYSID_STEP_VOLTAGE)
+        .named("Shooter.SysIdDynamic");
+  }
+
+  private NeedsNameBuilderStage shooterSysIdTest(
+      SysIdRoutineLog.State state, DoubleUnaryOperator voltage) {
+    return shooter.run(
+        coroutine -> {
+          shooter.setVoltage(0.0);
+          coroutine.wait(Seconds.of(1.0));
+
+          Timer timer = new Timer();
+          timer.start();
+          try {
+            while (timer.get() < SYSID_TIMEOUT) {
+              shooter.setVoltage(voltage.applyAsDouble(timer.get()));
+              Logger.recordOutput("Shooter/SysIdState", state.toString());
+              coroutine.yield();
+            }
+          } finally {
+            Logger.recordOutput("Shooter/SysIdState", SysIdRoutineLog.State.NONE.toString());
+            shooter.setVoltage(0.0);
+          }
+        });
+  }
+
+  // Intake
+  //
+  // The arm and the rollers each keep their last requested state, so every intake command says
+  // what both halves should do: either an explicit action, or holdIntakeExtend() to leave the arm
+  // where it is.
+
+  /** Keeps the arm holding its position; stops it if it was being driven by a raw voltage. */
+  private void holdIntakeExtend() {
+    if (intake.isExtendInVoltageMode()) {
+      intake.stopExtend();
+    }
+  }
+
+  private void shakeIntakeForever(Coroutine coroutine, double center, double offset) {
+    double target = center + offset;
+    while (true) {
+      intake.setExtendPosition(target);
+      final double currentTarget = target;
+      coroutine.waitUntil(() -> intake.atPosition(currentTarget, offset / 2.0));
+      target = target > center ? center - offset : center + offset;
+    }
+  }
+
+  private void slowCollapseIntake(Coroutine coroutine) {
+    intake.setExtendVolts(IntakeConstants.SLOW_VOLTS);
+    coroutine.waitUntil(
+        () -> intake.atPosition(IntakeConstants.COLLAPSE_POS, IntakeConstants.SAFETY_TOLERANCE));
+  }
+
+  public Command intakeIdle() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              holdIntakeExtend();
+              coroutine.park();
+            })
+        .withPriority(Command.LOWEST_PRIORITY)
+        .named("Intake.Idle");
+  }
+
+  public Command intake() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendPosition(IntakeConstants.EXTEND_POS);
+              coroutine.waitUntil(() -> intake.atPosition(IntakeConstants.EXTEND_POS));
+              intake.runRollers();
+              coroutine.park();
+            })
+        .named("Intake.Intake");
+  }
+
+  public Command outtake() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendPosition(IntakeConstants.EXTEND_POS);
+              coroutine.waitUntil(() -> intake.atPosition(IntakeConstants.EXTEND_POS));
+              intake.outtakeRollers();
+              coroutine.park();
+            })
+        .named("Intake.Outtake");
+  }
+
+  public Command runRollers() {
+    return intake
+        .run(
+            coroutine -> {
+              holdIntakeExtend();
+              intake.runRollers();
+              coroutine.park();
+            })
+        .named("Intake.RunRollers");
+  }
+
+  public Command runIntakeMotor() {
+    return runRollers();
+  }
+
+  public Command outtakeRollers() {
+    return intake
+        .run(
+            coroutine -> {
+              holdIntakeExtend();
+              intake.outtakeRollers();
+              coroutine.park();
+            })
+        .named("Intake.OuttakeRollers");
+  }
+
+  public Command stopIntakeCommand() {
+    return intake
+        .run(
+            coroutine -> {
+              holdIntakeExtend();
+              intake.stopRollers();
+              coroutine.park();
+            })
+        .named("Intake.StopRollers");
+  }
+
+  public Command stow() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendPosition(IntakeConstants.COLLAPSE_POS);
+              coroutine.park();
+            })
+        .named("Intake.Stow");
+  }
+
+  public Command agitate() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.runRollers();
+              shakeIntakeForever(
+                  coroutine, IntakeConstants.FUNNEL_POS, IntakeConstants.SHAKE_POS_OFFSET);
+            })
+        .named("Intake.Agitate");
+  }
+
+  public Command extendToAngle(double position) {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendPosition(position);
+              coroutine.park();
+            })
+        .named("Intake.ExtendToAngle");
+  }
+
+  public Command extendToAngleAndIntake(double position) {
+    return intake
+        .run(
+            coroutine -> {
+              intake.setExtendPosition(position);
+              intake.runRollers();
+              coroutine.park();
+            })
+        .named("Intake.ExtendToAngleAndIntake");
+  }
+
+  public Command slowlyBringInIntakeWithoutRollers() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              slowCollapseIntake(coroutine);
+              intake.setExtendPosition(IntakeConstants.COLLAPSE_POS);
+              coroutine.park();
+            })
+        .whenCanceled(intake::stopExtend)
+        .named("Intake.SlowlyBringInWithoutRollers");
+  }
+
+  public Command slowlyBringInIntake() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.runRollers();
+              slowCollapseIntake(coroutine);
+              intake.setExtendPosition(IntakeConstants.COLLAPSE_POS);
+              coroutine.park();
+            })
+        .whenCanceled(intake::stopExtend)
+        .named("Intake.SlowlyBringIn");
+  }
+
+  public Command slowlyBringInThenShake() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.runRollers();
+              slowCollapseIntake(coroutine);
+              shakeIntakeForever(
+                  coroutine,
+                  IntakeConstants.COLLAPSE_POS - IntakeConstants.SHAKE_POS_OFFSET,
+                  IntakeConstants.SHAKE_POS_OFFSET);
+            })
+        .whenCanceled(intake::stopExtend)
+        .named("Intake.SlowlyBringInThenShake");
+  }
+
+  public Command runIntakeExtendVolts(double volts) {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendVolts(volts);
+              coroutine.park();
+            })
+        .whenCanceled(intake::stopExtend)
+        .named("Intake.RunExtendVolts");
+  }
+
+  public Command stopExtendingCommand() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.stopExtend();
+              coroutine.park();
+            })
+        .named("Intake.StopExtending");
+  }
+
+  public Command resetExtendPosition() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              holdIntakeExtend();
+              intake.resetExtendPosition();
+            })
+        .named("Intake.ResetExtend");
+  }
+
+  public Command homeIntake() {
+    return intake
+        .run(
+            coroutine -> {
+              intake.stopRollers();
+              intake.setExtendVolts(IntakeConstants.HOME_VOLTAGE);
+              coroutine.waitUntil(intake::getLimitSwitchState);
+              intake.stopExtend();
+            })
+        .whenCanceled(intake::stopExtend)
+        .named("Intake.Home");
   }
 }

@@ -118,7 +118,7 @@ public class ShooterIOSparkMax implements ShooterIO {
   @Override
   public void applyOutputs(ShooterIOOutputs outputs) {
     switch (outputs.mode) {
-      case VOLTAGE -> {
+      case VOLTAGE, VELOCITY -> {
         topRightMotor.setVoltage(outputs.targetVolts);
         topLeftMotor.setVoltage(outputs.targetVolts);
         bottomRightMotor.setVoltage(outputs.targetVolts);

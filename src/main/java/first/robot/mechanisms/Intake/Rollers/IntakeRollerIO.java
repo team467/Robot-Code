@@ -33,4 +33,10 @@ public interface IntakeRollerIO {
   }
 
   public default void applyOutputs(IntakeRollerIOOutputs outputs) {}
+
+  /** One full periodic pass: read the system, then execute the requested outputs. */
+  public default void cycle(IntakeRollerIOInputs inputs, IntakeRollerIOOutputs outputs) {
+    updateInputs(inputs);
+    applyOutputs(outputs);
+  }
 }

@@ -46,6 +46,7 @@ public class MagicCarpetIOSparkMax implements MagicCarpetIO {
     switch (outputs.mode) {
       case DUTY_CYCLE ->
           motor.setVoltage(Math.clamp(outputs.targetSpeed, 0.0, 1.0) * 12.0);
+      case VOLTAGE -> motor.setVoltage(outputs.targetVolts);
       case STOP -> motor.stopMotor();
     }
   }

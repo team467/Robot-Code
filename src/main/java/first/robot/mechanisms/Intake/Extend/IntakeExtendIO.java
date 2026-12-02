@@ -39,5 +39,11 @@ public interface IntakeExtendIO {
 
   public default void applyOutputs(IntakeExtendIOOutputs outputs) {}
 
+  /** One full periodic pass: read the system, then execute the requested outputs. */
+  public default void cycle(IntakeExtendIOInputs inputs, IntakeExtendIOOutputs outputs) {
+    updateInputs(inputs);
+    applyOutputs(outputs);
+  }
+
   public default void resetPosition() {}
 }

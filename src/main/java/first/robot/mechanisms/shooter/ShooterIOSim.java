@@ -42,7 +42,7 @@ public class ShooterIOSim implements ShooterIO {
   @Override
   public void applyOutputs(ShooterIOOutputs outputs) {
     appliedVolts =
-        outputs.mode == ShooterIOOutputMode.VOLTAGE
+        outputs.mode != ShooterIOOutputMode.STOP
             ? Math.clamp(outputs.targetVolts, -MAX_VOLTAGE, MAX_VOLTAGE)
             : 0.0;
     sim.setInputVoltage(appliedVolts);

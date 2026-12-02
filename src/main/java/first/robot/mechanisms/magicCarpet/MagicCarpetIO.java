@@ -16,6 +16,7 @@ public interface MagicCarpetIO {
 
   public static enum MagicCarpetIOOutputMode {
     DUTY_CYCLE,
+    VOLTAGE,
     STOP
   }
 
@@ -25,7 +26,16 @@ public interface MagicCarpetIO {
 
     @AutoLogOutput(key = "MagicCarpet/Target Speed")
     public double targetSpeed = 0.0;
+
+    @AutoLogOutput(key = "MagicCarpet/Target Volts")
+    public double targetVolts = 0.0;
   }
 
   public default void applyOutputs(MagicCarpetIOOutputs outputs) {}
+
+
+  public default void cycle(MagicCarpetIOInputs inputs, MagicCarpetIOOutputs outputs) {
+    updateInputs(inputs);
+    applyOutputs(outputs);
+  }
 }

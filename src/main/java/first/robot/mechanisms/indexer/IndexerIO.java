@@ -28,4 +28,10 @@ public interface IndexerIO {
   }
 
   public default void applyOutputs(IndexerIOOutputs outputs) {}
+
+  /** One full periodic pass: read the system, then execute the requested outputs. */
+  public default void cycle(IndexerIOInputs inputs, IndexerIOOutputs outputs) {
+    updateInputs(inputs);
+    applyOutputs(outputs);
+  }
 }

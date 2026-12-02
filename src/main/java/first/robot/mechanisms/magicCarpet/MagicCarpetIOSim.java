@@ -19,9 +19,11 @@ public class MagicCarpetIOSim implements MagicCarpetIO {
   @Override
   public void applyOutputs(MagicCarpetIOOutputs outputs) {
     double speed =
-        outputs.mode == MagicCarpetIOOutputMode.DUTY_CYCLE
-            ? Math.clamp(outputs.targetSpeed, 0.0, 1.0)
-            : 0.0;
+        switch (outputs.mode) {
+          case DUTY_CYCLE -> Math.clamp(outputs.targetSpeed, 0.0, 1.0);
+          case VOLTAGE -> Math.clamp(outputs.targetVolts, -12.0, 12.0) / 12.0;
+          case STOP -> 0.0;
+        };
     appliedVolts = speed * 12.0;
     velocityRpm += (speed * FREE_SPEED_RPM - velocityRpm) * (DT / TIME_CONSTANT);
   }

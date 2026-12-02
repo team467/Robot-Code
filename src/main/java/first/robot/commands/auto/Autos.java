@@ -5,8 +5,6 @@ import static org.wpilib.units.Units.Seconds;
 
 import first.robot.Orchestrator;
 import first.robot.constants.IntakeConstants;
-import first.robot.mechanisms.Intake.Intake;
-import first.robot.mechanisms.shooter.Shooter;
 import first.robot.mechanisms.swerve.Drive;
 import first.robot.util.AllianceFlipUtil;
 import java.util.function.Supplier;
@@ -49,14 +47,10 @@ public class Autos {
 
   private final Drive drive;
   private final Orchestrator orchestrator;
-  private final Intake intake;
-  private final Shooter shooter;
 
-  public Autos(Drive drive, Orchestrator orchestrator, Intake intake, Shooter shooter) {
+  public Autos(Drive drive, Orchestrator orchestrator) {
     this.drive = drive;
     this.orchestrator = orchestrator;
-    this.intake = intake;
-    this.shooter = shooter;
   }
 
   private static final Supplier<Pose2d> depotPoseStopPoint =
@@ -125,13 +119,13 @@ public class Autos {
         timeout(
             deadline(
                 drive.followPath(path),
-                timeout(intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
+                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
                 orchestrator.spinUpShooterHub()),
             14.5),
         timeout(orchestrator.aimToHub(), 2.5),
         timeout(parallel(orchestrator.spinUpShooter(1215), orchestrator.feedUp()), 2.5),
         parallel(
-            intake.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS),
+            orchestrator.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS),
             orchestrator.spinUpShooter(1214),
             orchestrator.feedUp()));
   }
@@ -139,7 +133,7 @@ public class Autos {
   private Command aimAndShootRegression(double intakeDelay, double feedDelay, Double shootSeconds) {
     Command shoot =
         parallel(
-            after(intakeDelay, intake.slowlyBringInIntake()),
+            after(intakeDelay, orchestrator.slowlyBringInIntake()),
             repeatedly(() -> timeout(orchestrator.aimToHub(), 1)),
             orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
             after(feedDelay, orchestrator.feedUp()));
@@ -156,7 +150,7 @@ public class Autos {
         timeout(
             deadline(
                 drive.followPath(path),
-                timeout(intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
+                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
                 after(5.7, orchestrator.spinUpShooterDistance(() -> Meters.of(2.769)))),
             15.5),
         aimAndShootRegression(0.4, 0.4, 1.6));
@@ -170,8 +164,8 @@ public class Autos {
             deadline(
                 drive.followPath(path),
                 sequence(
-                    timeout(intake.extendToAngleAndIntake(IntakeConstants.FUNNEL_POS), 4.5),
-                    intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
+                    timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.FUNNEL_POS), 4.5),
+                    orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
                 after(5.7, orchestrator.spinUpShooterDistance(() -> Meters.of(endDistance)))),
             15.5),
         aimAndShootRegression(0.4, 0.4, 1.6));
@@ -182,7 +176,7 @@ public class Autos {
         timeout(
             deadline(
                 drive.followPath(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS),
+                orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS),
                 orchestrator.spinUpShooterDistance(() -> Meters.of(3.185))),
             14.5),
         aimAndShootRegression(0.9, 0.9, null));
@@ -193,7 +187,7 @@ public class Autos {
         timeout(
             deadline(
                 drive.followPath(path),
-                timeout(intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
+                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
                 after(5.5, orchestrator.spinUpShooterDistance(() -> Meters.of(2.869)))),
             14.5),
         aimAndShootRegression(0.7, 0.4, null));
@@ -251,14 +245,14 @@ public class Autos {
     return sequence(
         deadline(
             timeout(driveTo(poses.intakeSimple), 5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
+            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
         timeout(driveTo(poses.overBumpAllianceAlt), 5),
-        timeout(intake.stopIntakeCommand(), 0.05),
+        timeout(orchestrator.stopIntakeCommand(), 0.05),
         deadline(timeout(orchestrator.driveToHub(), 3), orchestrator.spinUpShooterHub()),
         parallel(
             orchestrator.spinUpShooterHub(),
             orchestrator.feedUp(),
-            after(2, intake.extendToAngleAndIntake(0.0))));
+            after(2, orchestrator.extendToAngleAndIntake(0.0))));
   }
 
   public Command ACCManualAuto() {
@@ -275,14 +269,14 @@ public class Autos {
     return sequence(
         deadline(
             timeout(driveTo(poses.intakeSimple), 5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
+            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
         timeout(driveTo(poses.overBumpAllianceAlt), 3.5),
-        timeout(intake.stopIntakeCommand(), 0.05),
+        timeout(orchestrator.stopIntakeCommand(), 0.05),
         deadline(timeout(driveTo(poses.shootFromCorner), 2), orchestrator.spinUpShooter(1240)),
         parallel(
             orchestrator.spinUpShooter(1240),
             orchestrator.feedUp(),
-            after(2, intake.extendToAngleAndIntake(0.0))));
+            after(2, orchestrator.extendToAngleAndIntake(0.0))));
   }
 
   public Command ACCManuelAutoAlt() {
@@ -299,21 +293,21 @@ public class Autos {
     return sequence(
         deadline(
             timeout(driveTo(poses.intakeSimple), 5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
+            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
         timeout(driveTo(poses.overBumpAllianceAlt), 3.5),
-        timeout(intake.stopIntakeCommand(), 0.05),
+        timeout(orchestrator.stopIntakeCommand(), 0.05),
         deadline(timeout(driveTo(poses.shootFromCorner), 2), orchestrator.spinUpShooter(1250)),
         deadline(
             waitSeconds(5),
             orchestrator.spinUpShooter(1250),
             orchestrator.feedUp(),
-            after(2, intake.extendToAngleAndIntake(0.0))),
-        timeout(intake.stopIntakeCommand(), 0.05),
-        shooter.stop(),
+            after(2, orchestrator.extendToAngleAndIntake(0.0))),
+        timeout(orchestrator.stopIntakeCommand(), 0.05),
+        orchestrator.stopShooter(),
         timeout(driveTo(poses.overBumpAllianceAlt), 2),
         deadline(
             timeout(driveTo(poses.intakeSimple), 3.5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)));
+            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)));
   }
 
   public Command ACCManualAutoOverBump() {

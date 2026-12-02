@@ -36,6 +36,8 @@ public interface ShooterIO {
 
   public static enum ShooterIOOutputMode {
     VOLTAGE,
+    /** Closed-loop velocity. Shooter computes targetVolts each cycle; the IO applies it. */
+    VELOCITY,
     STOP
   }
 
@@ -45,7 +47,16 @@ public interface ShooterIO {
 
     @AutoLogOutput(key = "Shooter/Target Volts")
     public double targetVolts = 0.0;
+
+    @AutoLogOutput(key = "Shooter/Target Velocity RadPerSec")
+    public double targetVelocityRadPerSec = 0.0;
   }
 
   public default void applyOutputs(ShooterIOOutputs outputs) {}
+
+  /** One full periodic pass: read the system, then execute the requested outputs. */
+  public default void cycle(ShooterIOInputs inputs, ShooterIOOutputs outputs) {
+    updateInputs(inputs);
+    applyOutputs(outputs);
+  }
 }

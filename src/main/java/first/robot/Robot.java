@@ -1,8 +1,5 @@
 package first.robot;
 
-import static org.wpilib.units.Units.Meters;
-import static org.wpilib.units.Units.Seconds;
-
 import com.pathplanner.lib.command3.AutoBuilder;
 import com.pathplanner.lib.command3.NamedCommands;
 import first.robot.constants.FieldConstants;
@@ -22,7 +19,6 @@ import first.robot.mechanisms.magicCarpet.MagicCarpetIO;
 import first.robot.mechanisms.magicCarpet.MagicCarpetIOSim;
 import first.robot.mechanisms.magicCarpet.MagicCarpetIOSparkMax;
 import first.robot.mechanisms.shooter.Shooter;
-import first.robot.mechanisms.shooter.ShooterConstants;
 import first.robot.mechanisms.shooter.ShooterIO;
 import first.robot.mechanisms.shooter.ShooterIOSim;
 import first.robot.mechanisms.shooter.ShooterIOSparkMax;
@@ -31,9 +27,6 @@ import first.robot.mechanisms.swerve.GyroIO;
 import first.robot.mechanisms.swerve.GyroIOPigeon2;
 import first.robot.mechanisms.swerve.ModuleIO;
 import first.robot.mechanisms.swerve.ModuleIOSim;
-import first.robot.mechanisms.stereo.StereoVision;
-import first.robot.mechanisms.stereo.StereoVisionIO;
-import first.robot.mechanisms.stereo.StereoVisionIOSim;
 import first.robot.mechanisms.swerve.ModuleIOTalonSpark;
 import first.robot.mechanisms.vision.Vision;
 import first.robot.mechanisms.vision.VisionConstants;
@@ -55,12 +48,12 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.NotLogged;
 import org.wpilib.framework.OpModeRobot;
 import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.system.RobotController;
 
 @Logged
@@ -68,7 +61,6 @@ public class Robot extends OpModeRobot {
   @NotLogged public final Drive drive;
   @NotLogged public final Intake intake;
   @NotLogged public final Vision vision;
-  @NotLogged public final StereoVision stereoVision;
   @NotLogged public final Shooter shooter;
   @NotLogged public final MagicCarpet magicCarpet;
   @NotLogged public final Indexer indexer;
@@ -99,7 +91,6 @@ public class Robot extends OpModeRobot {
                 drive::addVisionMeasurement,
                 new VisionIOPhotonVision(
                     VisionConstants.camera2Name, VisionConstants.robotToCamera2));
-        stereoVision = new StereoVision(new StereoVisionIO() {}, drive::getPose);
       }
       case SIM -> {
         drive =
@@ -118,7 +109,6 @@ public class Robot extends OpModeRobot {
                 drive::addVisionMeasurement,
                 new VisionIOPhotonVisionSim(
                     VisionConstants.camera2Name, VisionConstants.robotToCamera2, drive::getPose));
-        stereoVision = new StereoVision(new StereoVisionIOSim(drive::getPose), drive::getPose);
       }
       default -> {
         drive =
@@ -132,7 +122,6 @@ public class Robot extends OpModeRobot {
         vision =
             new Vision(
                 drive::addVisionMeasurement, new VisionIO() {});
-        stereoVision = new StereoVision(new StereoVisionIO() {}, drive::getPose);
       }
     }
 
@@ -140,10 +129,10 @@ public class Robot extends OpModeRobot {
         new Orchestrator(drive, magicCarpet, shooter, indexer, intake, driverController);
 
     drive.setDefaultCommand(drive.idle());
-    shooter.setDefaultCommand(shooter.idle());
-    intake.setDefaultCommand(intake.idle());
-    indexer.setDefaultCommand(indexer.idle());
-    magicCarpet.setDefaultCommand(magicCarpet.runWhile(indexer::isRunning));
+    shooter.setDefaultCommand(orchestrator.shooterIdle());
+    intake.setDefaultCommand(orchestrator.intakeIdle());
+    indexer.setDefaultCommand(orchestrator.indexerIdle());
+    magicCarpet.setDefaultCommand(orchestrator.runMagicCarpetWhile(indexer::isRunning));
 
     registerPathPlannerAutos();
     registerCommandOpModes();
@@ -152,16 +141,16 @@ public class Robot extends OpModeRobot {
   }
 
   private void registerPathPlannerAutos() {
-    NamedCommands.registerCommand("Intake", intake.intake());
-    NamedCommands.registerCommand("Stow", intake.stow());
-    NamedCommands.registerCommand("HomeIntake", intake.home());
-    NamedCommands.registerCommand("RunMagicCarpet", magicCarpet.run());
-    NamedCommands.registerCommand("RunIndexer", indexer.run());
-    NamedCommands.registerCommand("ReverseIndexer", indexer.reverse());
+    NamedCommands.registerCommand("Intake", orchestrator.intake());
+    NamedCommands.registerCommand("Stow", orchestrator.stow());
+    NamedCommands.registerCommand("HomeIntake", orchestrator.homeIntake());
+    NamedCommands.registerCommand("RunMagicCarpet", orchestrator.runMagicCarpet());
+    NamedCommands.registerCommand("RunIndexer", orchestrator.runIndexer());
+    NamedCommands.registerCommand("ReverseIndexer", orchestrator.reverseIndexer());
     NamedCommands.registerCommand(
         "ShootAtHub",
         Command.noRequirements(
-                coroutine -> FieldConstants.targetHub().ifPresent(hub -> coroutine.await(shootAt(hub))))
+                coroutine -> FieldConstants.targetHub().ifPresent(hub -> coroutine.await(orchestrator.shootAt(hub))))
             .named("Robot.ShootAtHub"));
 
     for (String autoName : AutoBuilder.getAllAutoNames()) {
@@ -175,7 +164,7 @@ public class Robot extends OpModeRobot {
   }
 
   private void registerCommandOpModes() {
-    Autos autos = new Autos(drive, orchestrator, intake, shooter);
+    Autos autos = new Autos(drive, orchestrator);
 
     String manual = "Manual Autos";
     addCommandOpMode("Manual A-CC", manual, autos::ACCManualAuto);
@@ -196,25 +185,25 @@ public class Robot extends OpModeRobot {
         "Depot+Outpost (from center)", pp, autos::ppDepotOutpost);
 
     addCommandOpMode(
-        "RunIntakeOut", "Utility", () -> intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS));
+        "RunIntakeOut", "Utility", () -> orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS));
 
     String sysId = "Characterization";
     addCommandOpMode(
         "Shooter SysId (Quasistatic Forward)",
         sysId,
-        () -> shooter.sysIdQuasistatic(Shooter.SysIdDirection.FORWARD));
+        () -> orchestrator.shooterSysIdQuasistatic(Shooter.SysIdDirection.FORWARD));
     addCommandOpMode(
         "Shooter SysId (Quasistatic Reverse)",
         sysId,
-        () -> shooter.sysIdQuasistatic(Shooter.SysIdDirection.REVERSE));
+        () -> orchestrator.shooterSysIdQuasistatic(Shooter.SysIdDirection.REVERSE));
     addCommandOpMode(
         "Shooter SysId (Dynamic Forward)",
         sysId,
-        () -> shooter.sysIdDynamic(Shooter.SysIdDirection.FORWARD));
+        () -> orchestrator.shooterSysIdDynamic(Shooter.SysIdDirection.FORWARD));
     addCommandOpMode(
         "Shooter SysId (Dynamic Reverse)",
         sysId,
-        () -> shooter.sysIdDynamic(Shooter.SysIdDirection.REVERSE));
+        () -> orchestrator.shooterSysIdDynamic(Shooter.SysIdDirection.REVERSE));
     addCommandOpMode(
         "Drive Wheel Radius Characterization", sysId, drive::wheelRadiusCharacterization);
     addCommandOpMode(
@@ -262,6 +251,10 @@ public class Robot extends OpModeRobot {
 
     scheduler.run();
 
+    if (!RobotState.isEnabled()) {
+      orchestrator.requestIdleStates();
+    }
+
     drive.applyOutputs();
     intake.applyOutputs();
     shooter.applyOutputs();
@@ -273,25 +266,5 @@ public class Robot extends OpModeRobot {
     long userCodeEnd = RobotController.getMonotonicTime();
     Logger.AdvancedHooks.invokePeriodicAfterUser(
         userCodeEnd - userCodeStart, userCodeStart - periodicBeforeStart);
-  }
-
-  public Command shootAt(Pose2d targetPose) {
-    return Command.noRequirements(
-            coroutine -> {
-              coroutine.await(drive.aimAt(targetPose));
-
-              coroutine.fork(
-                  shooter.shootAtHub(
-                      () ->
-                          Meters.of(
-                              drive
-                                  .getPose()
-                                  .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
-                                  .getTranslation()
-                                  .getDistance(targetPose.getTranslation()))));
-              coroutine.waitUntil(shooter::isReadyToShoot, Seconds.of(1.0));
-              coroutine.awaitAll(intake.agitate(), indexer.run());
-            })
-        .named("Robot.ShootAt[" + targetPose + "]");
   }
 }

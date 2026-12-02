@@ -6,18 +6,25 @@ import first.robot.mechanisms.indexer.IndexerIO.IndexerIOOutputMode;
 import first.robot.mechanisms.indexer.IndexerIO.IndexerIOOutputs;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 
 public class Indexer implements Mechanism {
+  private record StateRequest(IndexerIOOutputMode mode, double targetVolts) {}
+
   private final IndexerIO io;
   private final IndexerIOInputsAutoLogged inputs = new IndexerIOInputsAutoLogged();
   private final IndexerIOOutputs outputs = new IndexerIOOutputs();
 
+  private StateRequest requestedState = new StateRequest(IndexerIOOutputMode.STOP, 0.0);
+
   public Indexer(IndexerIO io) {
     this.io = io;
     Scheduler.getDefault().addPeriodic(this::updateInputs);
+  }
+
+  private void write(StateRequest request) {
+    requestedState = request;
   }
 
   private void updateInputs() {
@@ -26,17 +33,26 @@ public class Indexer implements Mechanism {
   }
 
   public void applyOutputs() {
+    outputs.mode = requestedState.mode();
+    outputs.targetVolts = requestedState.targetVolts();
     io.applyOutputs(outputs);
   }
 
-  private void setVoltage(double feedUpVolts) {
-    outputs.mode = IndexerIOOutputMode.VOLTAGE;
-    outputs.targetVolts = feedUpVolts;
+  // Actions
+
+  public void feed() {
+    write(new StateRequest(IndexerIOOutputMode.VOLTAGE, FEEDUP_VOLT));
   }
 
-  private void stopOutput() {
-    outputs.mode = IndexerIOOutputMode.STOP;
+  public void reverse() {
+    write(new StateRequest(IndexerIOOutputMode.VOLTAGE, -FEEDUP_VOLT));
   }
+
+  public void stop() {
+    write(new StateRequest(IndexerIOOutputMode.STOP, 0.0));
+  }
+
+  // State
 
   public double getVoltage() {
     return inputs.feedUpVolts;
@@ -45,39 +61,5 @@ public class Indexer implements Mechanism {
   @AutoLogOutput(key = "Indexer/Running")
   public boolean isRunning() {
     return inputs.feedUpVolts > 0;
-  }
-
-  @Override
-  public Command idle() {
-    return run(coroutine -> {
-          stopOutput();
-          coroutine.park();
-        })
-        .withPriority(Command.LOWEST_PRIORITY)
-        .named("Indexer.Idle");
-  }
-
-  public Command run() {
-    return run(coroutine -> {
-          setVoltage(FEEDUP_VOLT);
-          coroutine.park();
-        })
-        .named("run");
-  }
-
-  public Command reverse() {
-    return run(coroutine -> {
-          setVoltage(-FEEDUP_VOLT);
-          coroutine.park();
-        })
-        .named("reverse");
-  }
-
-  public Command stop() {
-    return run(coroutine -> {
-          stopOutput();
-          coroutine.park();
-        })
-        .named("stop");
   }
 }

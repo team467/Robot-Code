@@ -5,7 +5,7 @@ import org.wpilib.hardware.bus.CANPort;
 
 public class Schematic {
   public static final CANPort canPort = CANPort.CAN_S0;
-  public static final CANBus canBus = CANBus.systemcore(canPort.value);
+  public static final CANBus canBus = new CANBus();
 
   public static final int pigeonCanId;
 

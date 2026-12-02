@@ -8,34 +8,28 @@ import static org.wpilib.units.Units.Seconds;
 
 import first.robot.mechanisms.shooter.ShooterIO.ShooterIOOutputMode;
 import first.robot.mechanisms.shooter.ShooterIO.ShooterIOOutputs;
-import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
-import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
-import org.wpilib.command3.NeedsNameBuilderStage;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.math.controller.SimpleMotorFeedforward;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.filter.SlewRateLimiter;
-import org.wpilib.sysid.SysIdRoutineLog;
-import org.wpilib.system.Timer;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Time;
 import org.wpilib.util.Alert;
 
 public class Shooter implements Mechanism {
-  private static final double SYSID_RAMP_RATE = 1.0;
-  private static final double SYSID_STEP_VOLTAGE = 7.0;
-  private static final double SYSID_TIMEOUT = 10.0;
-
   public static enum SysIdDirection {
     FORWARD,
     REVERSE
   }
+
+  private record StateRequest(
+      ShooterIOOutputMode mode, double targetVolts, double targetVelocityRadPerSec) {}
 
   private final ShooterIO io;
   private final ShooterIOInputsAutoLogged inputs = new ShooterIOInputsAutoLogged();
@@ -55,7 +49,7 @@ public class Shooter implements Mechanism {
           "Shooter is out of voltage headroom (low battery?); shots may fall short",
           Alert.Level.MEDIUM);
 
-  private boolean controllerEnabled = false;
+  private StateRequest requestedState = new StateRequest(ShooterIOOutputMode.STOP, 0.0, 0.0);
   private AngularVelocity targetSpeed = RadiansPerSecond.of(0);
   private double rampedTarget = 0.0;
 
@@ -78,6 +72,10 @@ public class Shooter implements Mechanism {
   public Shooter(ShooterIO io) {
     this.io = io;
     Scheduler.getDefault().addPeriodic(this::updateInputs);
+  }
+
+  private void write(StateRequest request) {
+    requestedState = request;
   }
 
   private void updateInputs() {
@@ -103,14 +101,17 @@ public class Shooter implements Mechanism {
     feedforward.setKa(tunedKa.get() * scalar);
   }
 
+
   public void applyOutputs() {
-    if (controllerEnabled) {
-      rampedTarget = targetRamper.calculate(targetSpeed.in(RadiansPerSecond));
+    outputs.mode = requestedState.mode();
+    outputs.targetVelocityRadPerSec = requestedState.targetVelocityRadPerSec();
+
+    if (requestedState.mode() == ShooterIOOutputMode.VELOCITY) {
+      rampedTarget = targetRamper.calculate(requestedState.targetVelocityRadPerSec());
 
       double ff = feedforward.calculate(rampedTarget);
       double feedback = tunedKp.get() * (rampedTarget - inputs.shooterWheelVelocityRadPerSec);
       double voltage = Math.clamp(ff + feedback, -MAX_VOLTAGE, MAX_VOLTAGE);
-      outputs.mode = ShooterIOOutputMode.VOLTAGE;
       outputs.targetVolts = voltage;
 
       saturated = Math.abs(voltage) >= inputs.busVoltage - SATURATION_MARGIN_VOLTS;
@@ -120,6 +121,7 @@ public class Shooter implements Mechanism {
       Logger.recordOutput("Shooter/CommandedVoltage", voltage);
       Logger.recordOutput("Shooter/RampedTargetRadPerSec", rampedTarget);
     } else {
+      outputs.targetVolts = requestedState.targetVolts();
       saturated = false;
     }
     Logger.recordOutput("Shooter/Setpoint", targetSpeed.in(RadiansPerSecond));
@@ -129,122 +131,25 @@ public class Shooter implements Mechanism {
     io.applyOutputs(outputs);
   }
 
-  private void runTargetVelocity(AngularVelocity velocity) {
+  // Actions
+
+  public void setTargetVelocity(AngularVelocity velocity) {
     targetSpeed = velocity;
-    controllerEnabled = true;
+    write(new StateRequest(ShooterIOOutputMode.VELOCITY, 0.0, velocity.in(RadiansPerSecond)));
   }
 
-  private void runVoltage(double volts) {
-    controllerEnabled = false;
-    outputs.mode = ShooterIOOutputMode.VOLTAGE;
-    outputs.targetVolts = volts;
+  public void setVoltage(double volts) {
+    write(new StateRequest(ShooterIOOutputMode.VOLTAGE, volts, 0.0));
   }
 
-  private void stopOutput() {
-    controllerEnabled = false;
+  public void stop() {
     targetSpeed = RadiansPerSecond.of(0);
     rampedTarget = 0.0;
     targetRamper.reset(0.0);
-    outputs.mode = ShooterIOOutputMode.STOP;
+    write(new StateRequest(ShooterIOOutputMode.STOP, 0.0, 0.0));
   }
 
-  public void runCharacterization(double voltage) {
-    runVoltage(voltage);
-  }
-
-  @Override
-  public Command idle() {
-    return run(coroutine -> {
-          stopOutput();
-          coroutine.park();
-        })
-        .withPriority(Command.LOWEST_PRIORITY)
-        .named("Shooter.Idle");
-  }
-
-  public Command stop() {
-    return run(coroutine -> stopOutput()).named("shooter_stop_please");
-  }
-
-  public Command setVoltage(double volts) {
-    return run(coroutine -> {
-          runVoltage(volts);
-          coroutine.park();
-        })
-        .named("Shooter.SetVoltage");
-  }
-
-  public Command setTargetVelocity(Supplier<AngularVelocity> velocity) {
-    return run(coroutine -> {
-          while (true) {
-            runTargetVelocity(velocity.get());
-            coroutine.yield();
-          }
-        })
-        .named("setTargetVelocity");
-  }
-
-  public Command setTargetVelocity(AngularVelocity velocity) {
-    return run(coroutine -> {
-          runTargetVelocity(velocity);
-          coroutine.park();
-        })
-        .named("setTargetVelocity");
-  }
-
-  public Command setTargetVelocityRepeatedly(AngularVelocity velocity) {
-    return setTargetVelocity(velocity);
-  }
-
-  public Command shootAtHub(Supplier<Distance> targetDistance) {
-    Supplier<AngularVelocity> setpoint = calculateSetpoint(targetDistance);
-    return run(coroutine -> {
-          while (true) {
-            runTargetVelocity(setpoint.get());
-            coroutine.yield();
-          }
-        })
-        .named("Shooter.ShootAtHub");
-  }
-
-  public Command sysIdQuasistatic(SysIdDirection direction) {
-    SysIdRoutineLog.State state =
-        direction == SysIdDirection.FORWARD
-            ? SysIdRoutineLog.State.QUASISTATIC_FORWARD
-            : SysIdRoutineLog.State.QUASISTATIC_REVERSE;
-    double sign = direction == SysIdDirection.FORWARD ? 1.0 : -1.0;
-    return sysIdTest(state, time -> sign * SYSID_RAMP_RATE * time).named("Shooter.SysIdQuasistatic");
-  }
-
-  public Command sysIdDynamic(SysIdDirection direction) {
-    SysIdRoutineLog.State state =
-        direction == SysIdDirection.FORWARD
-            ? SysIdRoutineLog.State.DYNAMIC_FORWARD
-            : SysIdRoutineLog.State.DYNAMIC_REVERSE;
-    double sign = direction == SysIdDirection.FORWARD ? 1.0 : -1.0;
-    return sysIdTest(state, time -> sign * SYSID_STEP_VOLTAGE).named("Shooter.SysIdDynamic");
-  }
-
-  private NeedsNameBuilderStage sysIdTest(
-      SysIdRoutineLog.State state, DoubleUnaryOperator voltage) {
-    return run(coroutine -> {
-          runVoltage(0.0);
-          coroutine.wait(Seconds.of(1.0));
-
-          Timer timer = new Timer();
-          timer.start();
-          try {
-            while (timer.get() < SYSID_TIMEOUT) {
-              runVoltage(voltage.applyAsDouble(timer.get()));
-              Logger.recordOutput("Shooter/SysIdState", state.toString());
-              coroutine.yield();
-            }
-          } finally {
-            Logger.recordOutput("Shooter/SysIdState", SysIdRoutineLog.State.NONE.toString());
-            runVoltage(0.0);
-          }
-        });
-  }
+  // State
 
   @AutoLogOutput(key = "Shooter/AtSetpoint")
   public boolean isAtSetpoint() {
