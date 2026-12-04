@@ -1,7 +1,6 @@
 package first.robot.commands.auto;
 
 import first.robot.mechanisms.swerve.Drive;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
@@ -11,76 +10,57 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.trajectory.TrapezoidProfile.Constraints;
 import org.wpilib.math.util.Units;
 
 public class RotateToOrientation implements Command {
+  private static final double KP = 2.5;
+  private static final double KD = 0.01;
+  private static final double MAX_VELOCITY = Units.degreesToRadians(360);
+  private static final double MAX_ACCELERATION = Units.degreesToRadians(720.0);
+  private static final double TOLERANCE = Units.degreesToRadians(1.0);
+
   private final Drive drive;
-  private final Supplier<Rotation2d> rotationSupplier;
-
+  private final Supplier<Rotation2d> headingSupplier;
   private final ProfiledPIDController thetaController =
-      new ProfiledPIDController(
-          2.5, 0, .01, new Constraints(Units.degreesToRadians(360), Units.degreesToRadians(720.0)));
+      new ProfiledPIDController(KP, 0, KD, new Constraints(MAX_VELOCITY, MAX_ACCELERATION));
 
-  private static final double DRIVE_TOLERANCE = 0.005;
-  private static final double THETA_TOLERANCE = Units.degreesToRadians(1.0);
-
-  public RotateToOrientation(Rotation2d targetPose, Drive drive) {
-    this(drive, () -> targetPose, DRIVE_TOLERANCE);
+  public RotateToOrientation(Drive drive, Supplier<Rotation2d> headingSupplier) {
+    this.drive = drive;
+    this.headingSupplier = headingSupplier;
+    thetaController.enableContinuousInput(-Math.PI, Math.PI);
+    thetaController.setTolerance(TOLERANCE);
   }
 
-  public RotateToOrientation(Drive drive, Rotation2d targetPose) {
-    this(drive, () -> targetPose, DRIVE_TOLERANCE);
-  }
-
-  public RotateToOrientation(Drive drive, Pose2d targetPose) {
-    this(drive, () -> headingTo(drive, targetPose), DRIVE_TOLERANCE);
-  }
-
-  public RotateToOrientation(Drive drive, Supplier<Pose2d> targetPoseSupplier) {
-    this(
+  public static RotateToOrientation facing(Drive drive, Supplier<Translation2d> point) {
+    return new RotateToOrientation(
         drive,
         () ->
-            headingTo(
-                drive,
-                Objects.requireNonNull(targetPoseSupplier.get(), "targetPoseSupplier.get()")),
-        DRIVE_TOLERANCE);
-  }
-
-  public RotateToOrientation(
-      Drive drive, Supplier<Rotation2d> targetPoseSupplier, double driveTolerance) {
-    this.drive = drive;
-    this.rotationSupplier = Objects.requireNonNull(targetPoseSupplier, "targetPoseSupplier");
-    thetaController.enableContinuousInput(-Math.PI, Math.PI);
-  }
-
-  private static Rotation2d headingTo(Drive drive, Pose2d target) {
-    return target
-        .getTranslation()
-        .minus(drive.getPose().getTranslation())
-        .getAngle()
-        .orElse(drive.getRotation());
+            point
+                .get()
+                .minus(drive.getPose().getTranslation())
+                .getAngle()
+                .orElse(drive.getRotation()));
   }
 
   @Override
   public void run(Coroutine coroutine) {
     Pose2d currentPose = drive.getPose();
-    Rotation2d targetPose = rotationSupplier.get();
-    Logger.recordOutput("RotateToOrientation/TargetPose", targetPose);
-    thetaController.setTolerance(THETA_TOLERANCE);
+    Rotation2d target = headingSupplier.get();
+    Logger.recordOutput("RotateToOrientation/TargetPose", target);
     thetaController.reset(currentPose.getRotation().getRadians());
 
     while (true) {
       currentPose = drive.getPose();
-      targetPose = rotationSupplier.get();
+      target = headingSupplier.get();
       double thetaVelocity =
-          thetaController.calculate(currentPose.getRotation().getRadians(), targetPose.getRadians());
+          thetaController.calculate(currentPose.getRotation().getRadians(), target.getRadians());
       if (thetaController.atGoal()) {
         break;
       }
-      drive.runVelocity(
-          new ChassisVelocities(0, 0, thetaVelocity).toRobotRelative(currentPose.getRotation()));
+      drive.drive(new ChassisVelocities(0, 0, thetaVelocity));
       coroutine.yield();
     }
     drive.stop();

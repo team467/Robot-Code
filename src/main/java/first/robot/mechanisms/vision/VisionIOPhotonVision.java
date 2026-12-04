@@ -1,6 +1,6 @@
 package first.robot.mechanisms.vision;
 
-import static first.robot.mechanisms.vision.VisionConstants.aprilTagLayout;
+import static first.robot.mechanisms.vision.VisionConstants.APRIL_TAG_LAYOUT;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -57,7 +57,7 @@ public class VisionIOPhotonVision implements VisionIO {
                 totalTagDistance / result.targets.size()));
       } else if (!result.targets.isEmpty()) {
         var target = result.targets.get(0);
-        var tagPose = aprilTagLayout.getTagPose(target.fiducialId);
+        var tagPose = APRIL_TAG_LAYOUT.getTagPose(target.fiducialId);
         if (tagPose.isPresent()) {
           Transform3d fieldToTarget =
               new Transform3d(tagPose.get().getTranslation(), tagPose.get().getRotation());

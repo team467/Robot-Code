@@ -1,6 +1,7 @@
 package first.robot.mechanisms.swerve;
 
-import static first.robot.Schematic.*;
+import static first.robot.Schematic.CAN_BUS;
+import static first.robot.Schematic.CAN_PORT;
 import static first.robot.mechanisms.swerve.DriveConstants.*;
 import static first.robot.util.PhoenixUtil.*;
 
@@ -26,6 +27,7 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkMaxConfig;
+import first.robot.util.tunable.TunableWatchdog;
 import java.util.Queue;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.filter.Debouncer;
@@ -37,6 +39,10 @@ import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
 
 public class ModuleIOTalonSpark implements ModuleIO {
+  private static final double TUNING_TIMEOUT_SECONDS = 0.05;
+
+  private static final double MAX_TURN_VOLTS = 12.0;
+
   private final Rotation2d zeroRotation;
 
   private final TalonFX driveTalon;
@@ -49,7 +55,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
   private final VelocityTorqueCurrentFOC velocityTorqueCurrentRequest =
       new VelocityTorqueCurrentFOC(0.0);
 
-  private final PIDController turnController = new PIDController(turnKp, 0.0, turnKd);
+  private final PIDController turnController = new PIDController(TURN_KP, 0.0, TURN_KD);
   private Rotation2d turnPosition = Rotation2d.ZERO;
   private boolean turnClosedLoop = false;
 
@@ -67,82 +73,39 @@ public class ModuleIOTalonSpark implements ModuleIO {
 
   private final Debouncer driveConnectedDebounce =
       new Debouncer(0.5, Debouncer.DebounceType.RISING);
-  private final Debouncer turnConnectedDebounce =
-      new Debouncer(0.5, Debouncer.DebounceType.RISING);
+  private final Debouncer turnConnectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.RISING);
 
   public ModuleIOTalonSpark(int module) {
-    zeroRotation =
-        switch (module) {
-          case 0 -> frontLeftZeroRotation;
-          case 1 -> frontRightZeroRotation;
-          case 2 -> backLeftZeroRotation;
-          case 3 -> backRightZeroRotation;
-          default -> Rotation2d.ZERO;
-        };
-    driveTalon =
-        new TalonFX(
-            switch (module) {
-              case 0 -> frontLeftDriveCanId;
-              case 1 -> frontRightDriveCanId;
-              case 2 -> backLeftDriveCanId;
-              case 3 -> backRightDriveCanId;
-              default -> 0;
-            },
-            canBus);
-    turnSpark =
-        new SparkMax(
-            canPort,
-            switch (module) {
-              case 0 -> frontLeftTurnCanId;
-              case 1 -> frontRightTurnCanId;
-              case 2 -> backLeftTurnCanId;
-              case 3 -> backRightTurnCanId;
-              default -> 0;
-            },
-            MotorType.kBrushless);
-    cancoder =
-        new CANcoder(
-            switch (module) {
-              case 0 -> frontLeftAbsoluteEncoderCanId;
-              case 1 -> frontRightAbsoluteEncoderCanId;
-              case 2 -> backLeftAbsoluteEncoderCanId;
-              case 3 -> backRightAbsoluteEncoderCanId;
-              default -> 0;
-            },
-            canBus);
+    ModuleHardware hardware = MODULES[module];
+    zeroRotation = hardware.zeroRotation();
+    driveTalon = new TalonFX(hardware.driveCanId(), CAN_BUS);
+    turnSpark = new SparkMax(CAN_PORT, hardware.turnCanId(), MotorType.kBrushless);
+    cancoder = new CANcoder(hardware.encoderCanId(), CAN_BUS);
 
     var driveConfig = new TalonFXConfiguration();
     driveConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     driveConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
-    driveConfig.Feedback.SensorToMechanismRatio = driveMotorReduction;
-    driveConfig.TorqueCurrent.PeakForwardTorqueCurrent = driveMotorCurrentLimit;
-    driveConfig.TorqueCurrent.PeakReverseTorqueCurrent = -driveMotorCurrentLimit;
-    driveConfig.CurrentLimits.StatorCurrentLimit = driveMotorCurrentLimit;
+    driveConfig.Feedback.SensorToMechanismRatio = DRIVE_MOTOR_REDUCTION;
+    driveConfig.TorqueCurrent.PeakForwardTorqueCurrent = DRIVE_MOTOR_CURRENT_LIMIT;
+    driveConfig.TorqueCurrent.PeakReverseTorqueCurrent = -DRIVE_MOTOR_CURRENT_LIMIT;
+    driveConfig.CurrentLimits.StatorCurrentLimit = DRIVE_MOTOR_CURRENT_LIMIT;
     driveConfig.CurrentLimits.StatorCurrentLimitEnable = true;
-    var slot0config = new Slot0Configs();
-    slot0config.kP = driveKp;
-    slot0config.kI = 0;
-    slot0config.kD = driveKd;
-    slot0config.kS = driveKs;
-    slot0config.kV = driveKv;
-    slot0config.kA = driveKa;
-    slot0config.StaticFeedforwardSign = StaticFeedforwardSignValue.UseClosedLoopSign;
-    driveConfig.withSlot0(slot0config);
+    driveConfig.withSlot0(driveGains());
     tryUntilOk(5, () -> driveTalon.getConfigurator().apply(driveConfig, 0.25));
     tryUntilOk(5, () -> driveTalon.setPosition(0.0, 0.25));
 
     var turnConfig = new SparkMaxConfig();
     turnConfig
-        .inverted(turnInverted)
+        .inverted(TURN_INVERTED)
         .idleMode(IdleMode.kBrake)
-        .smartCurrentLimit(turnMotorCurrentLimit)
-        .voltageCompensation(12.0);
+        .smartCurrentLimit(TURN_MOTOR_CURRENT_LIMIT)
+        .voltageCompensation(MAX_TURN_VOLTS);
     turnSpark.configure(turnConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
     var cancoderConfig = new CANcoderConfiguration();
     cancoderConfig.MagnetSensor.MagnetOffset = 0.0;
     cancoderConfig.MagnetSensor.SensorDirection =
-        turnEncoderInverted
+        TURN_ENCODER_INVERTED
             ? SensorDirectionValue.Clockwise_Positive
             : SensorDirectionValue.CounterClockwise_Positive;
     tryUntilOk(5, () -> cancoder.getConfigurator().apply(cancoderConfig, 0.25));
@@ -159,12 +122,34 @@ public class ModuleIOTalonSpark implements ModuleIO {
     turnPositionQueue = OdometryThread.getInstance().registerSignal(turnAbsolutePosition);
 
     BaseStatusSignal.setUpdateFrequencyForAll(
-        odometryFrequency, drivePosition, turnAbsolutePosition);
+        ODOMETRY_FREQUENCY, drivePosition, turnAbsolutePosition);
     BaseStatusSignal.setUpdateFrequencyForAll(
         50.0, driveVelocity, driveAppliedVolts, driveCurrent, turnVelocity);
     ParentDevice.optimizeBusUtilizationForAll(driveTalon, cancoder);
 
-    turnController.enableContinuousInput(turnPIDMinInput, turnPIDMaxInput);
+    turnController.enableContinuousInput(TURN_PID_MIN_INPUT, TURN_PID_MAX_INPUT);
+
+    TunableWatchdog.watch(
+        "Swerve module " + module,
+        () -> new double[] {DRIVE_KP, DRIVE_KD, DRIVE_KS, DRIVE_KV, DRIVE_KA, TURN_KP, TURN_KD},
+        this::sendGains);
+  }
+
+  private static Slot0Configs driveGains() {
+    var gains = new Slot0Configs();
+    gains.kP = DRIVE_KP;
+    gains.kI = 0;
+    gains.kD = DRIVE_KD;
+    gains.kS = DRIVE_KS;
+    gains.kV = DRIVE_KV;
+    gains.kA = DRIVE_KA;
+    gains.StaticFeedforwardSign = StaticFeedforwardSignValue.UseClosedLoopSign;
+    return gains;
+  }
+
+  private boolean sendGains() {
+    turnController.setPID(TURN_KP, 0.0, TURN_KD);
+    return driveTalon.getConfigurator().apply(driveGains(), TUNING_TIMEOUT_SECONDS).isOK();
   }
 
   @Override
@@ -184,8 +169,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
     var outputCurrent = turnSpark.getOutputCurrent();
     boolean sparkOk = appliedOutput.isValid() && busVoltage.isValid() && outputCurrent.isValid();
     inputs.turnConnected = turnConnectedDebounce.calculate(turnStatus.isOK() && sparkOk);
-    inputs.turnPositionAbsolute =
-        Units.rotationsToRadians(turnAbsolutePosition.getValueAsDouble());
+    inputs.turnPositionAbsolute = Units.rotationsToRadians(turnAbsolutePosition.getValueAsDouble());
     turnPosition = new Rotation2d(inputs.turnPositionAbsolute).minus(zeroRotation);
     inputs.turnPosition = turnPosition;
     inputs.turnVelocityRadPerSec = Units.rotationsToRadians(turnVelocity.getValueAsDouble());
@@ -216,7 +200,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
   @Override
   public void setDriveOpenLoop(double output) {
     driveTalon.setControl(
-        switch (driveClosedLoopOutput) {
+        switch (DRIVE_CLOSED_LOOP_OUTPUT) {
           case Voltage -> voltageRequest.withOutput(output);
           case TorqueCurrentFOC -> torqueCurrentRequest.withOutput(output);
         });
@@ -232,7 +216,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
   public void setDriveVelocity(double velocityRadPerSec) {
     double velocityRotPerSec = Units.radiansToRotations(velocityRadPerSec);
     driveTalon.setControl(
-        switch (driveClosedLoopOutput) {
+        switch (DRIVE_CLOSED_LOOP_OUTPUT) {
           case Voltage -> velocityVoltageRequest.withVelocity(velocityRotPerSec);
           case TorqueCurrentFOC -> velocityTorqueCurrentRequest.withVelocity(velocityRotPerSec);
         });
@@ -247,6 +231,6 @@ public class ModuleIOTalonSpark implements ModuleIO {
 
   private void runTurnPID() {
     double volts = turnController.calculate(turnPosition.getRadians());
-    turnSpark.setVoltage(Math.clamp(volts, -12.0, 12.0));
+    turnSpark.setVoltage(Math.clamp(volts, -MAX_TURN_VOLTS, MAX_TURN_VOLTS));
   }
 }

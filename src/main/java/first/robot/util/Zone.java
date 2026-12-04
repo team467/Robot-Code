@@ -20,10 +20,6 @@ public class Zone {
     initializeZone(cornerA, cornerB);
   }
 
-  public static Tuple2d corner(double x, double y) {
-    return new Tuple2d(x, y);
-  }
-
   public void initializeZone(Tuple2d cornerA, Tuple2d cornerB) {
     Objects.requireNonNull(cornerA, "cornerA");
     Objects.requireNonNull(cornerB, "cornerB");
@@ -39,10 +35,6 @@ public class Zone {
 
   public boolean isInitialized() {
     return minCorner != null && maxCorner != null;
-  }
-
-  public boolean isInZone() {
-    return contains(poseSupplier.get());
   }
 
   public boolean isInZoneForAlliance() {

@@ -40,11 +40,13 @@ public class ShooterIOSim implements ShooterIO {
   }
 
   @Override
-  public void applyOutputs(ShooterIOOutputs outputs) {
+  public void applyOutputs(ShooterRequest request) {
     appliedVolts =
-        outputs.mode != ShooterIOOutputMode.STOP
-            ? Math.clamp(outputs.targetVolts, -MAX_VOLTAGE, MAX_VOLTAGE)
-            : 0.0;
+        switch (request.mode()) {
+          case VOLTAGE -> Math.clamp(request.targetVolts(), -MAX_VOLTAGE, MAX_VOLTAGE);
+          case VELOCITY -> ShooterIO.feedforwardVolts(request.targetVelocityRadPerSec());
+          case STOP -> 0.0;
+        };
     sim.setInputVoltage(appliedVolts);
     sim.update(DT);
     wheelPositionRotations += sim.getAngularVelocity() * DT / (2 * Math.PI);

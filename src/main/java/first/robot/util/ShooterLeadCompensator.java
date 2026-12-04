@@ -23,7 +23,7 @@ public class ShooterLeadCompensator {
         () -> {
           Pose2d robotPose = drive.getPose();
           Translation2d rotatedOffset =
-              ShooterConstants.kShooterOffsetFromRobotCenter
+              ShooterConstants.SHOOTER_OFFSET_FROM_ROBOT_CENTER
                   .getTranslation()
                   .rotateBy(robotPose.getRotation());
           return robotPose.getTranslation().plus(rotatedOffset);
@@ -47,7 +47,7 @@ public class ShooterLeadCompensator {
 
     for (int i = 0; i < 10; i++) {
       double distance = aimPoint.minus(shooterPos).getNorm();
-      Time t = shooter.getAirTimeSeconds(Meters.of(distance));
+      Time t = shooter.getAirTime(Meters.of(distance));
       aimPoint = targetPosition.minus(v.times(t.in(Seconds)));
     }
 

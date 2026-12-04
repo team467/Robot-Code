@@ -1,9 +1,10 @@
-package first.robot.mechanisms.Intake.Extend;
+package first.robot.mechanisms.intake.extend;
 
+import first.robot.mechanisms.framework.StateIO;
 import org.littletonrobotics.junction.AutoLog;
-import org.littletonrobotics.junction.AutoLogOutput;
 
-public interface IntakeExtendIO {
+public interface IntakeExtendIO
+    extends StateIO<IntakeExtendIO.IntakeExtendIOInputs, IntakeExtendIO.IntakeExtendRequest> {
   @AutoLog
   public static class IntakeExtendIOInputs {
     public boolean connected = true;
@@ -18,31 +19,24 @@ public interface IntakeExtendIO {
     public boolean limitSwitchPressed = false;
   }
 
-  public default void updateInputs(IntakeExtendIOInputs inputs) {}
-
   public static enum ExtendIOOutputMode {
     POSITION,
     VOLTAGE,
     STOP
   }
 
-  public static class IntakeExtendIOOutputs {
-    @AutoLogOutput(key = "IntakeExtend/Output Mode")
-    public ExtendIOOutputMode mode = ExtendIOOutputMode.STOP;
+  public record IntakeExtendRequest(
+      ExtendIOOutputMode mode, double targetPosition, double targetVolts) {
+    public static final IntakeExtendRequest STOP =
+        new IntakeExtendRequest(ExtendIOOutputMode.STOP, 0.0, 0.0);
 
-    @AutoLogOutput(key = "IntakeExtend/Target Position")
-    public double targetPosition = 0.0;
+    public static IntakeExtendRequest position(double position) {
+      return new IntakeExtendRequest(ExtendIOOutputMode.POSITION, position, 0.0);
+    }
 
-    @AutoLogOutput(key = "IntakeExtend/Target Voltage")
-    public double targetVolts = 0.0;
-  }
-
-  public default void applyOutputs(IntakeExtendIOOutputs outputs) {}
-
-  /** One full periodic pass: read the system, then execute the requested outputs. */
-  public default void cycle(IntakeExtendIOInputs inputs, IntakeExtendIOOutputs outputs) {
-    updateInputs(inputs);
-    applyOutputs(outputs);
+    public static IntakeExtendRequest volts(double volts) {
+      return new IntakeExtendRequest(ExtendIOOutputMode.VOLTAGE, 0.0, volts);
+    }
   }
 
   public default void resetPosition() {}

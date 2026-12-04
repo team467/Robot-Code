@@ -21,12 +21,12 @@ public class Module {
 
   public void periodic() {
     io.updateInputs(inputs);
-    Logger.processInputs("Drive/Module" + Integer.toString(index), inputs);
+    Logger.processInputs("Drive/Module" + index, inputs);
 
     int sampleCount = inputs.odometryTimestamps.length;
     odometryPositions = new SwerveModulePosition[sampleCount];
     for (int i = 0; i < sampleCount; i++) {
-      double positionMeters = inputs.odometryDrivePositionsRad[i] * wheelRadiusMeters;
+      double positionMeters = inputs.odometryDrivePositionsRad[i] * WHEEL_RADIUS_METERS;
       Rotation2d angle = inputs.odometryTurnPositions[i];
       odometryPositions[i] = new SwerveModulePosition(positionMeters, angle);
     }
@@ -46,7 +46,7 @@ public class Module {
 
     SwerveModuleVelocity optimized = new SwerveModuleVelocity(velocity, angle);
 
-    io.setDriveVelocity(optimized.velocity / wheelRadiusMeters);
+    io.setDriveVelocity(optimized.velocity / WHEEL_RADIUS_METERS);
     io.setTurnPosition(optimized.angle);
     return optimized;
   }
@@ -66,11 +66,11 @@ public class Module {
   }
 
   public double getPositionMeters() {
-    return inputs.drivePositionRad * wheelRadiusMeters;
+    return inputs.drivePositionRad * WHEEL_RADIUS_METERS;
   }
 
   public double getVelocityMetersPerSec() {
-    return inputs.driveVelocityRadPerSec * wheelRadiusMeters;
+    return inputs.driveVelocityRadPerSec * WHEEL_RADIUS_METERS;
   }
 
   public SwerveModulePosition getPosition() {

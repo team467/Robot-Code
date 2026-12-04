@@ -1,6 +1,6 @@
-package first.robot.mechanisms.magicCarpet;
+package first.robot.mechanisms.magiccarpet;
 
-import static first.robot.mechanisms.magicCarpet.MagicCarpetConstants.*;
+import static first.robot.mechanisms.magiccarpet.MagicCarpetConstants.*;
 
 import com.revrobotics.PersistMode;
 import com.revrobotics.RelativeEncoder;
@@ -16,13 +16,10 @@ public class MagicCarpetIOSparkMax implements MagicCarpetIO {
   private final RelativeEncoder encoder;
 
   public MagicCarpetIOSparkMax() {
-    motor = new SparkMax(CAN_PORT, Schematic.magicCarpetCanId, MotorType.kBrushless);
+    motor = new SparkMax(CAN_PORT, Schematic.MAGIC_CARPET_CAN_ID, MotorType.kBrushless);
 
     var config = new SparkMaxConfig();
-    config
-        .inverted(MOTOR_INVERTED)
-        .idleMode(IdleMode.kBrake)
-        .smartCurrentLimit(CURRENT_LIMIT);
+    config.inverted(MOTOR_INVERTED).idleMode(IdleMode.kBrake).smartCurrentLimit(CURRENT_LIMIT);
     motor.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
     encoder = motor.getEncoder();
@@ -42,11 +39,10 @@ public class MagicCarpetIOSparkMax implements MagicCarpetIO {
   }
 
   @Override
-  public void applyOutputs(MagicCarpetIOOutputs outputs) {
-    switch (outputs.mode) {
-      case DUTY_CYCLE ->
-          motor.setVoltage(Math.clamp(outputs.targetSpeed, 0.0, 1.0) * 12.0);
-      case VOLTAGE -> motor.setVoltage(outputs.targetVolts);
+  public void applyOutputs(MagicCarpetRequest request) {
+    switch (request.mode()) {
+      case DUTY_CYCLE -> motor.setVoltage(Math.clamp(request.targetSpeed(), 0.0, 1.0) * 12.0);
+      case VOLTAGE -> motor.setVoltage(request.targetVolts());
       case STOP -> motor.stopMotor();
     }
   }

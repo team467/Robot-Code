@@ -1,65 +1,46 @@
-package first.robot.mechanisms.Intake.Extend;
+package first.robot.mechanisms.intake.extend;
 
-import static first.robot.constants.IntakeConstants.*;
+import static first.robot.mechanisms.intake.IntakeConstants.*;
 
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIO.ExtendIOOutputMode;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIO.IntakeExtendIOOutputs;
-import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Scheduler;
+import first.robot.mechanisms.framework.StateComponent;
+import first.robot.mechanisms.intake.extend.IntakeExtendIO.ExtendIOOutputMode;
+import first.robot.mechanisms.intake.extend.IntakeExtendIO.IntakeExtendRequest;
 
-public class IntakeExtend {
-  private record StateRequest(ExtendIOOutputMode mode, double targetPosition, double targetVolts) {}
-
+public class IntakeExtend
+    extends StateComponent<IntakeExtendIOInputsAutoLogged, IntakeExtendRequest> {
   private final IntakeExtendIO io;
-  private final IntakeExtendIOInputsAutoLogged inputs = new IntakeExtendIOInputsAutoLogged();
-  private final IntakeExtendIOOutputs outputs = new IntakeExtendIOOutputs();
-
-  private StateRequest requestedState = new StateRequest(ExtendIOOutputMode.STOP, 0.0, 0.0);
 
   public IntakeExtend(IntakeExtendIO io) {
+    super("Intake/Extend", io, new IntakeExtendIOInputsAutoLogged(), IntakeExtendRequest.STOP);
     this.io = io;
-    Scheduler.getDefault().addPeriodic(this::updateInputs);
   }
-
-  private void write(StateRequest request) {
-    requestedState = request;
-  }
-
-  private void updateInputs() {
-    io.updateInputs(inputs);
-    Logger.processInputs("IntakeExtend", inputs);
-  }
-
-  public void applyOutputs() {
-    outputs.mode = requestedState.mode();
-    outputs.targetPosition = requestedState.targetPosition();
-    outputs.targetVolts = requestedState.targetVolts();
-    io.applyOutputs(outputs);
-  }
-
-  // Actions
 
   public void setPosition(double position) {
-    write(new StateRequest(ExtendIOOutputMode.POSITION, position, 0.0));
+    write(IntakeExtendRequest.position(position));
   }
 
   public void setVoltage(double volts) {
-    write(new StateRequest(ExtendIOOutputMode.VOLTAGE, 0.0, volts));
+    write(IntakeExtendRequest.volts(volts));
   }
 
   public void stop() {
-    write(new StateRequest(ExtendIOOutputMode.STOP, 0.0, 0.0));
+    write(IntakeExtendRequest.STOP);
   }
 
-  /** Zeroes the encoder. A one-time sensor reset, not a requested state. */
   public void resetPosition() {
     io.resetPosition();
   }
 
-  // State
+  @Override
+  public boolean atRequestedState() {
+    return switch (requestedState().mode()) {
+      case POSITION -> atPosition(requestedState().targetPosition());
+      case VOLTAGE, STOP -> true;
+    };
+  }
 
   public boolean isInVoltageMode() {
-    return requestedState.mode() == ExtendIOOutputMode.VOLTAGE;
+    return requestedState().mode() == ExtendIOOutputMode.VOLTAGE;
   }
 
   public boolean isDeployed() {

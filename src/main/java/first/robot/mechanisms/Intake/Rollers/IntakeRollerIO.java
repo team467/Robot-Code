@@ -1,9 +1,10 @@
-package first.robot.mechanisms.Intake.Rollers;
+package first.robot.mechanisms.intake.rollers;
 
+import first.robot.mechanisms.framework.StateIO;
 import org.littletonrobotics.junction.AutoLog;
-import org.littletonrobotics.junction.AutoLogOutput;
 
-public interface IntakeRollerIO {
+public interface IntakeRollerIO
+    extends StateIO<IntakeRollerIO.IntakeRollerIOInputs, IntakeRollerIO.IntakeRollerRequest> {
   @AutoLog
   public static class IntakeRollerIOInputs {
     public boolean connected = true;
@@ -17,26 +18,17 @@ public interface IntakeRollerIO {
     public double temperatureCelsius = 0.0;
   }
 
-  public default void updateInputs(IntakeRollerIOInputs inputs) {}
-
   public static enum RollerIOOutputMode {
     VOLTAGE,
     STOP
   }
 
-  public static class IntakeRollerIOOutputs {
-    @AutoLogOutput(key = "IntakeRoller/Output Mode")
-    public RollerIOOutputMode mode = RollerIOOutputMode.STOP;
+  public record IntakeRollerRequest(RollerIOOutputMode mode, double targetVolts) {
+    public static final IntakeRollerRequest STOP =
+        new IntakeRollerRequest(RollerIOOutputMode.STOP, 0.0);
 
-    @AutoLogOutput(key = "IntakeRoller/Target Volts")
-    public double targetVolts = 0.0;
-  }
-
-  public default void applyOutputs(IntakeRollerIOOutputs outputs) {}
-
-  /** One full periodic pass: read the system, then execute the requested outputs. */
-  public default void cycle(IntakeRollerIOInputs inputs, IntakeRollerIOOutputs outputs) {
-    updateInputs(inputs);
-    applyOutputs(outputs);
+    public static IntakeRollerRequest volts(double volts) {
+      return new IntakeRollerRequest(RollerIOOutputMode.VOLTAGE, volts);
+    }
   }
 }

@@ -1,4 +1,4 @@
-package first.robot.mechanisms.Intake.Rollers;
+package first.robot.mechanisms.intake.rollers;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
@@ -7,7 +7,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import first.robot.Schematic;
-import first.robot.constants.IntakeConstants;
+import first.robot.mechanisms.intake.IntakeConstants;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
@@ -25,13 +25,12 @@ public class IntakeRollerIOTalonFX implements IntakeRollerIO {
   private final StatusSignal<Temperature> temperature;
 
   public IntakeRollerIOTalonFX() {
-    rollerMotor = new TalonFX(Schematic.intakeMotorCanId, Schematic.canBus);
+    rollerMotor = new TalonFX(Schematic.INTAKE_MOTOR_CAN_ID, Schematic.CAN_BUS);
 
     var intakeConfig = new TalonFXConfiguration();
     intakeConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     intakeConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
-    intakeConfig.CurrentLimits.StatorCurrentLimit =
-        IntakeConstants.INTAKE_ROLLERS_MOTOR_CURRENT_LIMIT;
+    intakeConfig.CurrentLimits.StatorCurrentLimit = IntakeConstants.ROLLER_CURRENT_LIMIT;
     intakeConfig.CurrentLimits.StatorCurrentLimitEnable = true;
     rollerMotor.getConfigurator().apply(intakeConfig);
 
@@ -62,9 +61,9 @@ public class IntakeRollerIOTalonFX implements IntakeRollerIO {
   }
 
   @Override
-  public void applyOutputs(IntakeRollerIOOutputs outputs) {
-    switch (outputs.mode) {
-      case VOLTAGE -> rollerMotor.setVoltage(outputs.targetVolts);
+  public void applyOutputs(IntakeRollerRequest request) {
+    switch (request.mode()) {
+      case VOLTAGE -> rollerMotor.setVoltage(request.targetVolts());
       case STOP -> rollerMotor.stopMotor();
     }
   }

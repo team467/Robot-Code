@@ -1,9 +1,9 @@
 package first.robot.mechanisms.shooter;
 
+import first.robot.mechanisms.framework.StateIO;
 import org.littletonrobotics.junction.AutoLog;
-import org.littletonrobotics.junction.AutoLogOutput;
 
-public interface ShooterIO {
+public interface ShooterIO extends StateIO<ShooterIO.ShooterIOInputs, ShooterIO.ShooterRequest> {
   @AutoLog
   public static class ShooterIOInputs {
     public boolean connected = false;
@@ -32,31 +32,31 @@ public interface ShooterIO {
     public double shooterWheelPosition;
   }
 
-  public default void updateInputs(ShooterIOInputs inputs) {}
-
   public static enum ShooterIOOutputMode {
     VOLTAGE,
-    /** Closed-loop velocity. Shooter computes targetVolts each cycle; the IO applies it. */
     VELOCITY,
     STOP
   }
 
-  public static class ShooterIOOutputs {
-    @AutoLogOutput(key = "Shooter/Output Mode")
-    public ShooterIOOutputMode mode = ShooterIOOutputMode.STOP;
+  public record ShooterRequest(
+      ShooterIOOutputMode mode, double targetVolts, double targetVelocityRadPerSec) {
+    public static final ShooterRequest STOP =
+        new ShooterRequest(ShooterIOOutputMode.STOP, 0.0, 0.0);
 
-    @AutoLogOutput(key = "Shooter/Target Volts")
-    public double targetVolts = 0.0;
+    public static ShooterRequest volts(double volts) {
+      return new ShooterRequest(ShooterIOOutputMode.VOLTAGE, volts, 0.0);
+    }
 
-    @AutoLogOutput(key = "Shooter/Target Velocity RadPerSec")
-    public double targetVelocityRadPerSec = 0.0;
+    public static ShooterRequest velocity(double radPerSec) {
+      return new ShooterRequest(ShooterIOOutputMode.VELOCITY, 0.0, radPerSec);
+    }
   }
 
-  public default void applyOutputs(ShooterIOOutputs outputs) {}
-
-  /** One full periodic pass: read the system, then execute the requested outputs. */
-  public default void cycle(ShooterIOInputs inputs, ShooterIOOutputs outputs) {
-    updateInputs(inputs);
-    applyOutputs(outputs);
+  public static double feedforwardVolts(double velocityRadPerSec) {
+    double volts =
+        ShooterConstants.FF_SCALAR
+            * (ShooterConstants.KS * Math.signum(velocityRadPerSec)
+                + ShooterConstants.KV * velocityRadPerSec);
+    return Math.clamp(volts, -ShooterConstants.MAX_VOLTAGE, ShooterConstants.MAX_VOLTAGE);
   }
 }

@@ -1,6 +1,6 @@
 package first.robot.mechanisms.indexer;
 
-import static first.robot.Schematic.indexerFeedupCanId;
+import static first.robot.Schematic.INDEXER_FEEDUP_CAN_ID;
 import static first.robot.mechanisms.indexer.IndexerConstants.*;
 
 import com.revrobotics.PersistMode;
@@ -14,7 +14,7 @@ public class IndexerIOSparkMax implements IndexerIO {
   private final SparkMax feedUpMotor;
 
   public IndexerIOSparkMax() {
-    feedUpMotor = new SparkMax(CAN_PORT, indexerFeedupCanId, MotorType.kBrushless);
+    feedUpMotor = new SparkMax(CAN_PORT, INDEXER_FEEDUP_CAN_ID, MotorType.kBrushless);
 
     var feedUpConfig = new SparkMaxConfig();
     feedUpConfig
@@ -38,9 +38,9 @@ public class IndexerIOSparkMax implements IndexerIO {
   }
 
   @Override
-  public void applyOutputs(IndexerIOOutputs outputs) {
-    switch (outputs.mode) {
-      case VOLTAGE -> feedUpMotor.setVoltage(outputs.targetVolts);
+  public void applyOutputs(IndexerRequest request) {
+    switch (request.mode()) {
+      case VOLTAGE -> feedUpMotor.setVoltage(request.targetVolts());
       case STOP -> feedUpMotor.stopMotor();
     }
   }

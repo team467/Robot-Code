@@ -1,0 +1,122 @@
+{
+  // Project tools. Run with Terminal > Run Task, or "Tasks: Run Task" in the Command Palette.
+  // Each task runs a Gradle task from build.gradle; the code is in src/tools/java/tools.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Robot: New subsystem",
+      "detail": "Creates a mechanism folder from the template and wires it into the robot",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": [
+        "newSubsystem",
+        "-Psubsystem=${input:subsystemName}",
+        "-Pmotor=${input:motor}",
+        "-Pcontrol=${input:control}",
+        "-q",
+        "--console=plain"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Robot: New auto",
+      "detail": "Builds an autonomous routine step by step in the terminal",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": ["newAuto", "-q", "--console=plain"],
+      "presentation": { "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Robot: CAN IDs - list",
+      "detail": "Every device and its CAN ID on each robot, with duplicate warnings",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": ["canIds", "-q", "--console=plain"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Robot: CAN IDs - change",
+      "detail": "Changes one device's CAN ID on one robot",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": [
+        "canIds",
+        "-Pdevice=${input:canDevice}",
+        "-Probot=${input:canRobot}",
+        "-Pid=${input:canId}",
+        "-q",
+        "--console=plain"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Robot: CAN IDs - add device",
+      "detail": "Adds a new device to Schematic.java",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": [
+        "canIds",
+        "-Padd=${input:newCanDevice}",
+        "-Pids=${input:newCanIds}",
+        "-q",
+        "--console=plain"
+      ],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "subsystemName",
+      "type": "promptString",
+      "description": "Subsystem name, for example Climber"
+    },
+    {
+      "id": "motor",
+      "type": "pickString",
+      "description": "Motor controller",
+      "options": ["sparkmax", "talonfx"],
+      "default": "sparkmax"
+    },
+    {
+      "id": "control",
+      "type": "pickString",
+      "description": "How it is controlled",
+      "options": ["voltage", "position"],
+      "default": "voltage"
+    },
+    {
+      "id": "canDevice",
+      "type": "promptString",
+      "description": "Device name as shown by \"CAN IDs - list\", for example INDEXER_FEEDUP"
+    },
+    {
+      "id": "canRobot",
+      "type": "pickString",
+      "description": "Which robot",
+      "options": ["comp2026", "comp2025", "briefcase"],
+      "default": "comp2026"
+    },
+    {
+      "id": "canId",
+      "type": "promptString",
+      "description": "New CAN ID (0 means this robot has no such device)"
+    },
+    {
+      "id": "newCanDevice",
+      "type": "promptString",
+      "description": "New device name, for example CLIMBER"
+    },
+    {
+      "id": "newCanIds",
+      "type": "promptString",
+      "description": "IDs on comp2026, comp2025, briefcase",
+      "default": "0,0,0"
+    }
+  ]
+}

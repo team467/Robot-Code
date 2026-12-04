@@ -4,53 +4,51 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import first.robot.constants.IntakeConstants;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIO;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIO.ExtendIOOutputMode;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIOSim;
-import first.robot.mechanisms.Intake.Intake;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIO;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIO.RollerIOOutputMode;
+import first.robot.mechanisms.framework.StateComponent;
 import first.robot.mechanisms.indexer.Indexer;
 import first.robot.mechanisms.indexer.IndexerConstants;
 import first.robot.mechanisms.indexer.IndexerIO;
 import first.robot.mechanisms.indexer.IndexerIO.IndexerIOOutputMode;
-import first.robot.mechanisms.magicCarpet.MagicCarpet;
-import first.robot.mechanisms.magicCarpet.MagicCarpetIO;
-import first.robot.mechanisms.magicCarpet.MagicCarpetIO.MagicCarpetIOOutputMode;
+import first.robot.mechanisms.intake.Intake;
+import first.robot.mechanisms.intake.IntakeConstants;
+import first.robot.mechanisms.intake.extend.IntakeExtendIO;
+import first.robot.mechanisms.intake.extend.IntakeExtendIO.ExtendIOOutputMode;
+import first.robot.mechanisms.intake.extend.IntakeExtendIOSim;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIO;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIO.RollerIOOutputMode;
+import first.robot.mechanisms.magiccarpet.MagicCarpet;
+import first.robot.mechanisms.magiccarpet.MagicCarpetIO;
+import first.robot.mechanisms.magiccarpet.MagicCarpetIO.MagicCarpetIOOutputMode;
 import first.robot.mechanisms.shooter.Shooter;
+import first.robot.mechanisms.shooter.ShooterConstants;
 import first.robot.mechanisms.shooter.ShooterIO;
 import first.robot.mechanisms.shooter.ShooterIO.ShooterIOOutputMode;
 import first.robot.mechanisms.shooter.ShooterIOSim;
 import first.robot.mechanisms.swerve.Drive;
 import first.robot.mechanisms.swerve.GyroIO;
 import first.robot.mechanisms.swerve.ModuleIO;
+import first.robot.util.tunable.TunableConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
-import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
 import org.wpilib.units.Units;
 
-/**
- * Checks the Read, Process, Write, Execute loop: an action requested by an Orchestrator command
- * reaches the IO in the same loop, the most recent request wins, and idle commands take over when
- * a command ends.
- */
 class RequestedStateTest {
-  /** Remembers the last outputs the indexer IO was asked to execute. */
   private static class RecordingIndexerIO implements IndexerIO {
     IndexerIOOutputMode mode;
     double volts;
 
     @Override
-    public void applyOutputs(IndexerIOOutputs outputs) {
-      mode = outputs.mode;
-      volts = outputs.targetVolts;
+    public void applyOutputs(IndexerIO.IndexerRequest request) {
+      mode = request.mode();
+      volts = request.targetVolts();
     }
   }
 
@@ -59,9 +57,9 @@ class RequestedStateTest {
     double volts;
 
     @Override
-    public void applyOutputs(IntakeRollerIOOutputs outputs) {
-      mode = outputs.mode;
-      volts = outputs.targetVolts;
+    public void applyOutputs(IntakeRollerIO.IntakeRollerRequest request) {
+      mode = request.mode();
+      volts = request.targetVolts();
     }
   }
 
@@ -69,25 +67,28 @@ class RequestedStateTest {
     ExtendIOOutputMode mode;
     double position;
     double volts;
+    boolean stuck;
 
     @Override
-    public void applyOutputs(IntakeExtendIOOutputs outputs) {
-      mode = outputs.mode;
-      position = outputs.targetPosition;
-      volts = outputs.targetVolts;
-      super.applyOutputs(outputs);
+    public void applyOutputs(IntakeExtendIO.IntakeExtendRequest request) {
+      mode = request.mode();
+      position = request.targetPosition();
+      volts = request.targetVolts();
+      super.applyOutputs(stuck ? IntakeExtendIO.IntakeExtendRequest.STOP : request);
     }
   }
 
   private static class RecordingShooterIO extends ShooterIOSim {
     ShooterIOOutputMode mode;
     double volts;
+    double velocityRadPerSec;
 
     @Override
-    public void applyOutputs(ShooterIOOutputs outputs) {
-      mode = outputs.mode;
-      volts = outputs.targetVolts;
-      super.applyOutputs(outputs);
+    public void applyOutputs(ShooterIO.ShooterRequest request) {
+      mode = request.mode();
+      volts = request.targetVolts();
+      velocityRadPerSec = request.targetVelocityRadPerSec();
+      super.applyOutputs(request);
     }
   }
 
@@ -95,8 +96,8 @@ class RequestedStateTest {
     MagicCarpetIOOutputMode mode;
 
     @Override
-    public void applyOutputs(MagicCarpetIOOutputs outputs) {
-      mode = outputs.mode;
+    public void applyOutputs(MagicCarpetIO.MagicCarpetRequest request) {
+      mode = request.mode();
     }
   }
 
@@ -111,12 +112,13 @@ class RequestedStateTest {
   private static Intake intake;
   private static Shooter shooter;
   private static MagicCarpet magicCarpet;
-  private static Orchestrator orchestrator;
+  private static RobotCommands commands;
 
   @BeforeAll
   static void setUp() {
     HAL.initialize();
     scheduler = Scheduler.getDefault();
+    TunableConstants.register(IndexerConstants.class, IntakeConstants.class);
 
     Drive drive =
         new Drive(
@@ -129,13 +131,12 @@ class RequestedStateTest {
     intake = new Intake(extendIO, rollerIO);
     shooter = new Shooter(shooterIO);
     magicCarpet = new MagicCarpet(magicCarpetIO);
-    orchestrator =
-        new Orchestrator(drive, magicCarpet, shooter, indexer, intake, new CommandGamepad(0));
+    commands = new RobotCommands(drive, magicCarpet, shooter, indexer, intake);
 
-    shooter.setDefaultCommand(orchestrator.shooterIdle());
-    intake.setDefaultCommand(orchestrator.intakeIdle());
-    indexer.setDefaultCommand(orchestrator.indexerIdle());
-    magicCarpet.setDefaultCommand(orchestrator.magicCarpetIdle());
+    shooter.setDefaultCommand(commands.shooterIdle());
+    intake.setDefaultCommand(commands.intakeIdle());
+    indexer.setDefaultCommand(commands.indexerIdle());
+    magicCarpet.setDefaultCommand(commands.runMagicCarpetWhile(() -> false));
   }
 
   @BeforeEach
@@ -151,16 +152,20 @@ class RequestedStateTest {
     assertEquals(enabled, RobotState.isEnabled());
   }
 
-  /** One robot loop, in the same order as Robot.robotPeriodic(). */
+  private static void setFromDashboard(Class<?> constants, String field, double value) {
+    NetworkTableInstance nt = NetworkTableInstance.getDefault();
+    nt.getEntry(TunableConstants.keyFor(constants, field)).setDouble(value);
+    nt.flushLocal();
+  }
+
   private static void loop() {
+    TunableConstants.pollForTesting();
+    TunableConstants.update();
     scheduler.run();
     if (!RobotState.isEnabled()) {
-      orchestrator.requestIdleStates();
+      commands.requestIdleStates();
     }
-    intake.applyOutputs();
-    shooter.applyOutputs();
-    magicCarpet.applyOutputs();
-    indexer.applyOutputs();
+    StateComponent.applyAllOutputs();
   }
 
   private static void loop(int times) {
@@ -173,11 +178,11 @@ class RequestedStateTest {
   void requestIsExecutedInTheSameLoop() {
     assertEquals(IndexerIOOutputMode.STOP, indexerIO.mode);
 
-    Command run = orchestrator.runIndexer();
+    Command run = commands.runIndexer();
     scheduler.schedule(run);
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
-    assertEquals(IndexerConstants.FEEDUP_VOLT, indexerIO.volts);
+    assertEquals(IndexerConstants.FEEDUP_VOLTS, indexerIO.volts);
 
     scheduler.cancel(run);
     loop();
@@ -186,12 +191,12 @@ class RequestedStateTest {
 
   @Test
   void mostRecentRequestWins() {
-    scheduler.schedule(orchestrator.runIndexer());
+    scheduler.schedule(commands.runIndexer());
     loop();
-    scheduler.schedule(orchestrator.reverseIndexer());
+    scheduler.schedule(commands.reverseIndexer());
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
-    assertEquals(-IndexerConstants.FEEDUP_VOLT, indexerIO.volts);
+    assertEquals(-IndexerConstants.FEEDUP_VOLTS, indexerIO.volts);
 
     indexer.feed();
     indexer.stop();
@@ -200,20 +205,18 @@ class RequestedStateTest {
   }
 
   @Test
-  void shooterVelocityRequestBecomesVoltage() throws InterruptedException {
-    Command spinUp = orchestrator.spinUpShooter(1000);
+  void shooterVelocityRequestReachesTheIO() {
+    Command spinUp = commands.spinUpShooter(1000);
     scheduler.schedule(spinUp);
-    loop(3);
+    loop();
     assertEquals(ShooterIOOutputMode.VELOCITY, shooterIO.mode);
-    assertTrue(shooterIO.volts > 0.0, "controller should command a positive voltage");
+    assertEquals(Units.RPM.of(1000).in(Units.RadiansPerSecond), shooterIO.velocityRadPerSec, 1e-9);
     assertEquals(1000.0, shooter.getSetpoint().in(Units.RPM), 1e-6);
 
-    // The setpoint ramp runs on the real clock, so give it real time to finish.
     for (int i = 0; i < 400 && !shooter.isAtSetpoint(); i++) {
-      Thread.sleep(5);
       loop();
     }
-    assertTrue(shooter.isAtSetpoint(), "sim flywheel should reach the setpoint");
+    assertTrue(shooter.isAtSetpoint(), "sim flywheel should reach the setpoint on feedforward");
 
     scheduler.cancel(spinUp);
     loop();
@@ -222,32 +225,156 @@ class RequestedStateTest {
   }
 
   @Test
-  void intakeSequenceExtendsThenRunsRollers() {
-    Command command = orchestrator.intake();
-    scheduler.schedule(command);
-    loop();
-    assertEquals(ExtendIOOutputMode.POSITION, extendIO.mode);
-    assertEquals(IntakeConstants.EXTEND_POS, extendIO.position);
-    assertEquals(RollerIOOutputMode.STOP, rollerIO.mode, "rollers wait for the arm");
+  void atRequestedStateFollowsTheMostRecentRequest() {
+    assertTrue(shooter.atRequestedState(), "stopped has no target to reach");
+    assertTrue(indexer.atRequestedState());
+    assertTrue(magicCarpet.atRequestedState());
 
-    for (int i = 0; i < 2000 && !intake.isIntaking(); i++) {
+    Command spinUp = commands.spinUpShooter(1000);
+    scheduler.schedule(spinUp);
+    scheduler.run();
+    assertFalse(shooter.atRequestedState(), "not there in the loop the request was made");
+    for (int i = 0; i < 400 && !shooter.atRequestedState(); i++) {
       loop();
     }
-    loop();
-    assertTrue(intake.atPosition(IntakeConstants.EXTEND_POS));
-    assertEquals(RollerIOOutputMode.VOLTAGE, rollerIO.mode);
-    assertTrue(rollerIO.volts > 0.0);
+    assertTrue(shooter.atRequestedState());
 
-    scheduler.cancel(command);
+    shooter.setTargetVelocity(Units.RPM.of(500));
+    assertFalse(shooter.atRequestedState(), "a new target is not reached yet");
+    shooter.setVoltage(3.0);
+    assertTrue(shooter.atRequestedState(), "a voltage has no target to reach");
+    scheduler.cancel(spinUp);
+
+    intake.setExtendPosition(IntakeConstants.EXTEND_POS);
+    assertFalse(intake.atRequestedState());
+    intake.setExtendVolts(1.0);
+    assertTrue(intake.atRequestedState());
+  }
+
+  @Test
+  void shootWaitsForTheShooter() {
+    Command shoot = commands.shoot();
+    scheduler.schedule(shoot);
+    loop(5);
+    assertTrue(scheduler.isRunning(shoot), "keeps waiting while the shooter is stopped");
+    assertEquals(IndexerIOOutputMode.STOP, indexerIO.mode);
+
+    scheduler.schedule(commands.spinUpShooter(1000));
     loop();
-    assertEquals(RollerIOOutputMode.STOP, rollerIO.mode, "idle stops the rollers");
-    assertEquals(ExtendIOOutputMode.POSITION, extendIO.mode, "idle keeps holding the arm");
-    assertFalse(intake.isIntaking());
+    assertEquals(
+        IndexerIOOutputMode.STOP, indexerIO.mode, "no feeding before the shooter is ready");
+    for (int i = 0; i < 400 && indexerIO.mode != IndexerIOOutputMode.VOLTAGE; i++) {
+      assertFalse(shooter.isReadyToShoot());
+      loop();
+    }
+    assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
+    assertEquals(IndexerConstants.FEEDUP_VOLTS, indexerIO.volts);
+    assertTrue(shooter.isReadyToShoot());
+  }
+
+  @Test
+  void slowCollapseGivesUpWhenTheArmNeverArrives() {
+    scheduler.schedule(commands.extendAndIntake());
+    for (int i = 0; i < 2000 && !intake.isDeployed(); i++) {
+      loop();
+    }
+    assertTrue(intake.isDeployed());
+
+    extendIO.stuck = true;
+    SimHooks.pauseTiming();
+    try {
+      Command bringIn = commands.slowlyBringInIntake();
+      scheduler.schedule(bringIn);
+      int timeoutLoops = (int) (IntakeConstants.SLOW_COLLAPSE_TIMEOUT / 0.02);
+      for (int i = 0; i < timeoutLoops - 10; i++) {
+        loop();
+        SimHooks.stepTiming(0.02);
+      }
+      assertEquals(ExtendIOOutputMode.VOLTAGE, extendIO.mode);
+      assertEquals(IntakeConstants.SLOW_VOLTS, extendIO.volts);
+
+      for (int i = 0; i < 20; i++) {
+        loop();
+        SimHooks.stepTiming(0.02);
+      }
+      assertEquals(ExtendIOOutputMode.STOP, extendIO.mode, "the voltage is taken off");
+      assertTrue(scheduler.isRunning(bringIn));
+    } finally {
+      SimHooks.resumeTiming();
+      extendIO.stuck = false;
+    }
+  }
+
+  @Test
+  void shakeSwingsBackWhenTheArmNeverArrives() {
+    double collapseTimeout = IntakeConstants.SLOW_COLLAPSE_TIMEOUT;
+    setFromDashboard(IntakeConstants.class, "SLOW_COLLAPSE_TIMEOUT", 600);
+    SimHooks.pauseTiming();
+    try {
+      scheduler.schedule(commands.slowlyBringInThenShake());
+      loop();
+      assertEquals(ExtendIOOutputMode.VOLTAGE, extendIO.mode);
+      for (int i = 0; i < 5000 && extendIO.mode != ExtendIOOutputMode.POSITION; i++) {
+        loop();
+        SimHooks.stepTiming(0.02);
+      }
+      assertEquals(ExtendIOOutputMode.POSITION, extendIO.mode, "collapsed and started shaking");
+      double firstTarget = extendIO.position;
+
+      double middle = firstTarget - IntakeConstants.SHAKE_POS_OFFSET;
+      for (int i = 0; i < 200 && !intake.atPosition(middle, 0.1); i++) {
+        loop();
+        SimHooks.stepTiming(0.02);
+      }
+      assertTrue(intake.atPosition(middle, 0.1));
+      extendIO.stuck = true;
+      loop();
+      assertEquals(firstTarget, extendIO.position, "still on the first swing");
+
+      int swingLoops = (int) (IntakeConstants.SHAKE_SWING_TIMEOUT / 0.02);
+      for (int i = 0; i < swingLoops; i++) {
+        loop();
+        SimHooks.stepTiming(0.02);
+      }
+      assertEquals(
+          firstTarget - 2 * IntakeConstants.SHAKE_POS_OFFSET,
+          extendIO.position,
+          1e-9,
+          "swung back after the timeout");
+    } finally {
+      SimHooks.resumeTiming();
+      extendIO.stuck = false;
+      setFromDashboard(IntakeConstants.class, "SLOW_COLLAPSE_TIMEOUT", collapseTimeout);
+      loop();
+    }
+  }
+
+  @Test
+  void shooterFeedforwardVoltage() {
+    double velocity = 100.0;
+    assertEquals(
+        ShooterConstants.FF_SCALAR * (ShooterConstants.KS + ShooterConstants.KV * velocity),
+        ShooterIO.feedforwardVolts(velocity),
+        1e-9);
+    assertEquals(0.0, ShooterIO.feedforwardVolts(0.0));
+    assertEquals(ShooterConstants.MAX_VOLTAGE, ShooterIO.feedforwardVolts(1e6));
+  }
+
+  @Test
+  void rawShooterVoltageClearsTheSetpoint() {
+    scheduler.schedule(commands.spinUpShooter(1000));
+    loop();
+    scheduler.schedule(commands.setShooterVoltage(() -> 2.0));
+    loop();
+    assertEquals(ShooterIOOutputMode.VOLTAGE, shooterIO.mode);
+    assertEquals(2.0, shooterIO.volts);
+    assertEquals(0.0, shooter.getSetpoint().in(Units.RPM), 1e-9);
+    assertFalse(shooter.isReadyToShoot());
   }
 
   @Test
   void rawVoltageOnTheArmStopsWhenTheCommandEnds() {
-    Command command = orchestrator.runIntakeExtendVolts(4);
+    Command command = commands.runIntakeExtendVolts(() -> 4);
     scheduler.schedule(command);
     loop();
     assertEquals(ExtendIOOutputMode.VOLTAGE, extendIO.mode);
@@ -260,9 +387,9 @@ class RequestedStateTest {
 
   @Test
   void disablingRequestsIdleStates() {
-    scheduler.schedule(orchestrator.runIndexer());
-    scheduler.schedule(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS));
-    scheduler.schedule(orchestrator.spinUpShooter(1000));
+    scheduler.schedule(commands.runIndexer());
+    scheduler.schedule(commands.extendAndIntake());
+    scheduler.schedule(commands.spinUpShooter(1000));
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
     assertEquals(RollerIOOutputMode.VOLTAGE, rollerIO.mode);
@@ -284,11 +411,44 @@ class RequestedStateTest {
   @Test
   void magicCarpetFollowsItsCondition() {
     boolean[] shouldRun = {false};
-    scheduler.schedule(orchestrator.runMagicCarpetWhile(() -> shouldRun[0]));
+    scheduler.schedule(commands.runMagicCarpetWhile(() -> shouldRun[0]));
     loop();
     assertEquals(MagicCarpetIOOutputMode.STOP, magicCarpetIO.mode);
     shouldRun[0] = true;
     loop();
     assertEquals(MagicCarpetIOOutputMode.DUTY_CYCLE, magicCarpetIO.mode);
+  }
+
+  @Test
+  void dashboardChangeReachesARunningCommand() {
+    double original = IndexerConstants.FEEDUP_VOLTS;
+    scheduler.schedule(commands.runIndexer());
+    loop();
+    assertEquals(original, indexerIO.volts);
+
+    setFromDashboard(IndexerConstants.class, "FEEDUP_VOLTS", 7.5);
+    loop();
+    assertEquals(7.5, IndexerConstants.FEEDUP_VOLTS);
+    assertEquals(7.5, indexerIO.volts, "the running command picks up the new voltage");
+
+    setFromDashboard(IndexerConstants.class, "FEEDUP_VOLTS", original);
+    loop();
+    assertEquals(original, indexerIO.volts);
+  }
+
+  @Test
+  void dashboardChangeMovesTheIntakeTarget() {
+    double original = IntakeConstants.EXTEND_POS;
+    scheduler.schedule(commands.extendAndIntake());
+    loop();
+    assertEquals(original, extendIO.position);
+
+    setFromDashboard(IntakeConstants.class, "EXTEND_POS", -11.0);
+    loop();
+    assertEquals(-11.0, extendIO.position);
+
+    setFromDashboard(IntakeConstants.class, "EXTEND_POS", original);
+    loop();
+    assertEquals(original, extendIO.position);
   }
 }

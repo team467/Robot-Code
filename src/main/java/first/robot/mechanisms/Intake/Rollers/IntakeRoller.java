@@ -1,59 +1,30 @@
-package first.robot.mechanisms.Intake.Rollers;
+package first.robot.mechanisms.intake.rollers;
 
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIO.IntakeRollerIOOutputs;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIO.RollerIOOutputMode;
-import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Scheduler;
+import first.robot.mechanisms.framework.StateComponent;
+import first.robot.mechanisms.intake.IntakeConstants;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIO.IntakeRollerRequest;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIO.RollerIOOutputMode;
 
-public class IntakeRoller {
-  private static final double INTAKE_VOLTS = 6.0;
-  private static final double OUTTAKE_VOLTS = -6.0;
-
-  private record StateRequest(RollerIOOutputMode mode, double targetVolts) {}
-
-  private final IntakeRollerIO io;
-  private final IntakeRollerIOInputsAutoLogged inputs = new IntakeRollerIOInputsAutoLogged();
-  private final IntakeRollerIOOutputs outputs = new IntakeRollerIOOutputs();
-
-  private StateRequest requestedState = new StateRequest(RollerIOOutputMode.STOP, 0.0);
-
+public class IntakeRoller
+    extends StateComponent<IntakeRollerIOInputsAutoLogged, IntakeRollerRequest> {
   public IntakeRoller(IntakeRollerIO io) {
-    this.io = io;
-    Scheduler.getDefault().addPeriodic(this::updateInputs);
+    super("Intake/Roller", io, new IntakeRollerIOInputsAutoLogged(), IntakeRollerRequest.STOP);
   }
-
-  private void write(StateRequest request) {
-    requestedState = request;
-  }
-
-  private void updateInputs() {
-    io.updateInputs(inputs);
-    Logger.processInputs("IntakeRoller", inputs);
-  }
-
-  public void applyOutputs() {
-    outputs.mode = requestedState.mode();
-    outputs.targetVolts = requestedState.targetVolts();
-    io.applyOutputs(outputs);
-  }
-
-  // Actions
 
   public void intake() {
-    write(new StateRequest(RollerIOOutputMode.VOLTAGE, INTAKE_VOLTS));
+    write(IntakeRollerRequest.volts(IntakeConstants.ROLLER_INTAKE_VOLTS));
   }
 
   public void outtake() {
-    write(new StateRequest(RollerIOOutputMode.VOLTAGE, OUTTAKE_VOLTS));
+    write(IntakeRollerRequest.volts(IntakeConstants.ROLLER_OUTTAKE_VOLTS));
   }
 
   public void stop() {
-    write(new StateRequest(RollerIOOutputMode.STOP, 0.0));
+    write(IntakeRollerRequest.STOP);
   }
 
-  // State
-
   public boolean isIntaking() {
-    return requestedState.mode() == RollerIOOutputMode.VOLTAGE && requestedState.targetVolts() > 0;
+    IntakeRollerRequest request = requestedState();
+    return request.mode() == RollerIOOutputMode.VOLTAGE && request.targetVolts() > 0;
   }
 }

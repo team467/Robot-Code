@@ -1,9 +1,9 @@
 package first.robot.mechanisms.shooter;
 
-import static first.robot.Schematic.shooterBottomLeftMotorCanId;
-import static first.robot.Schematic.shooterBottomRightMotorCanId;
-import static first.robot.Schematic.shooterTopLeftMotorCanId;
-import static first.robot.Schematic.shooterTopRightMotorCanId;
+import static first.robot.Schematic.SHOOTER_BOTTOM_LEFT_MOTOR_CAN_ID;
+import static first.robot.Schematic.SHOOTER_BOTTOM_RIGHT_MOTOR_CAN_ID;
+import static first.robot.Schematic.SHOOTER_TOP_LEFT_MOTOR_CAN_ID;
+import static first.robot.Schematic.SHOOTER_TOP_RIGHT_MOTOR_CAN_ID;
 import static first.robot.mechanisms.shooter.ShooterConstants.*;
 
 import com.revrobotics.PersistMode;
@@ -24,10 +24,12 @@ public class ShooterIOSparkMax implements ShooterIO {
   private final RelativeEncoder bottomRightMotorEncoder;
 
   public ShooterIOSparkMax() {
-    topLeftMotor = new SparkMax(CAN_PORT, shooterTopLeftMotorCanId, MotorType.kBrushless);
-    topRightMotor = new SparkMax(CAN_PORT, shooterTopRightMotorCanId, MotorType.kBrushless);
-    bottomLeftMotor = new SparkMax(CAN_PORT, shooterBottomLeftMotorCanId, MotorType.kBrushless);
-    bottomRightMotor = new SparkMax(CAN_PORT, shooterBottomRightMotorCanId, MotorType.kBrushless);
+    topLeftMotor = new SparkMax(CAN_PORT, SHOOTER_TOP_LEFT_MOTOR_CAN_ID, MotorType.kBrushless);
+    topRightMotor = new SparkMax(CAN_PORT, SHOOTER_TOP_RIGHT_MOTOR_CAN_ID, MotorType.kBrushless);
+    bottomLeftMotor =
+        new SparkMax(CAN_PORT, SHOOTER_BOTTOM_LEFT_MOTOR_CAN_ID, MotorType.kBrushless);
+    bottomRightMotor =
+        new SparkMax(CAN_PORT, SHOOTER_BOTTOM_RIGHT_MOTOR_CAN_ID, MotorType.kBrushless);
 
     bottomLeftMotor.configure(
         motorConfig(false), ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
@@ -55,75 +57,73 @@ public class ShooterIOSparkMax implements ShooterIO {
     return config;
   }
 
-  @Override
-  public void updateInputs(ShooterIOInputs inputs) {
-    boolean connected = true;
+  private record MotorReading(
+      boolean valid,
+      double currentAmps,
+      double appliedVolts,
+      double busVolts,
+      double velocityRadPerSec) {}
 
-    var tlCurrent = topLeftMotor.getOutputCurrent();
-    var tlBus = topLeftMotor.getBusVoltage();
-    var tlOutput = topLeftMotor.getAppliedOutput();
-    var tlVelocity = topLeftMotorEncoder.getVelocity();
-    connected &= tlCurrent.isValid() && tlBus.isValid() && tlOutput.isValid() && tlVelocity.isValid();
-    inputs.topLeftMotorCurrentAmps = tlCurrent.get();
-    inputs.topLeftMotorAppliedVolts = tlBus.get() * tlOutput.get();
-    inputs.topLeftMotorVelocityRadPerSec = tlVelocity.get() * ENCODER_VELOCITY_CONVERSION;
-
-    var trCurrent = topRightMotor.getOutputCurrent();
-    var trBus = topRightMotor.getBusVoltage();
-    var trOutput = topRightMotor.getAppliedOutput();
-    var trVelocity = topRightMotorEncoder.getVelocity();
-    var trPosition = topRightMotorEncoder.getPosition();
-    connected &=
-        trCurrent.isValid()
-            && trBus.isValid()
-            && trOutput.isValid()
-            && trVelocity.isValid()
-            && trPosition.isValid();
-    inputs.topRightMotorCurrentAmps = trCurrent.get();
-    inputs.topRightMotorAppliedVolts = trBus.get() * trOutput.get();
-    inputs.busVoltage = trBus.get();
-    inputs.topRightMotorVelocityRadPerSec = trVelocity.get() * ENCODER_VELOCITY_CONVERSION;
-
-    var blCurrent = bottomLeftMotor.getOutputCurrent();
-    var blBus = bottomLeftMotor.getBusVoltage();
-    var blOutput = bottomLeftMotor.getAppliedOutput();
-    var blVelocity = bottomLeftMotorEncoder.getVelocity();
-    connected &= blCurrent.isValid() && blBus.isValid() && blOutput.isValid() && blVelocity.isValid();
-    inputs.bottomLeftMotorCurrentAmps = blCurrent.get();
-    inputs.bottomLeftMotorAppliedVolts = blBus.get() * blOutput.get();
-    inputs.bottomLeftMotorVelocityRadPerSec = blVelocity.get() * ENCODER_VELOCITY_CONVERSION;
-
-    var brCurrent = bottomRightMotor.getOutputCurrent();
-    var brBus = bottomRightMotor.getBusVoltage();
-    var brOutput = bottomRightMotor.getAppliedOutput();
-    var brVelocity = bottomRightMotorEncoder.getVelocity();
-    connected &= brCurrent.isValid() && brBus.isValid() && brOutput.isValid() && brVelocity.isValid();
-    inputs.bottomRightMotorCurrentAmps = brCurrent.get();
-    inputs.bottomRightMotorAppliedVolts = brBus.get() * brOutput.get();
-    inputs.bottomRightMotorVelocityRadPerSec = brVelocity.get() * ENCODER_VELOCITY_CONVERSION;
-
-    inputs.connected = connected;
-    inputs.totalAmps =
-        inputs.topLeftMotorCurrentAmps
-            + inputs.topRightMotorCurrentAmps
-            + inputs.bottomLeftMotorCurrentAmps
-            + inputs.bottomRightMotorCurrentAmps;
-
-    inputs.shooterWheelVelocityRadPerSec =
-        inputs.topRightMotorVelocityRadPerSec / SHOOTER_WHEEL_GEAR_RATIO;
-    inputs.shooterWheelPosition =
-        trPosition.get() * ENCODER_POSITION_CONVERSION / SHOOTER_WHEEL_GEAR_RATIO;
+  private static MotorReading read(SparkMax motor, RelativeEncoder encoder) {
+    var current = motor.getOutputCurrent();
+    var bus = motor.getBusVoltage();
+    var output = motor.getAppliedOutput();
+    var velocity = encoder.getVelocity();
+    return new MotorReading(
+        current.isValid() && bus.isValid() && output.isValid() && velocity.isValid(),
+        current.get(),
+        bus.get() * output.get(),
+        bus.get(),
+        velocity.get() * ENCODER_VELOCITY_CONVERSION);
   }
 
   @Override
-  public void applyOutputs(ShooterIOOutputs outputs) {
-    switch (outputs.mode) {
-      case VOLTAGE, VELOCITY -> {
-        topRightMotor.setVoltage(outputs.targetVolts);
-        topLeftMotor.setVoltage(outputs.targetVolts);
-        bottomRightMotor.setVoltage(outputs.targetVolts);
-        bottomLeftMotor.setVoltage(outputs.targetVolts);
-      }
+  public void updateInputs(ShooterIOInputs inputs) {
+    MotorReading topLeft = read(topLeftMotor, topLeftMotorEncoder);
+    MotorReading topRight = read(topRightMotor, topRightMotorEncoder);
+    MotorReading bottomLeft = read(bottomLeftMotor, bottomLeftMotorEncoder);
+    MotorReading bottomRight = read(bottomRightMotor, bottomRightMotorEncoder);
+    var wheelPosition = topRightMotorEncoder.getPosition();
+
+    inputs.topLeftMotorCurrentAmps = topLeft.currentAmps();
+    inputs.topLeftMotorAppliedVolts = topLeft.appliedVolts();
+    inputs.topLeftMotorVelocityRadPerSec = topLeft.velocityRadPerSec();
+
+    inputs.topRightMotorCurrentAmps = topRight.currentAmps();
+    inputs.topRightMotorAppliedVolts = topRight.appliedVolts();
+    inputs.topRightMotorVelocityRadPerSec = topRight.velocityRadPerSec();
+
+    inputs.bottomLeftMotorCurrentAmps = bottomLeft.currentAmps();
+    inputs.bottomLeftMotorAppliedVolts = bottomLeft.appliedVolts();
+    inputs.bottomLeftMotorVelocityRadPerSec = bottomLeft.velocityRadPerSec();
+
+    inputs.bottomRightMotorCurrentAmps = bottomRight.currentAmps();
+    inputs.bottomRightMotorAppliedVolts = bottomRight.appliedVolts();
+    inputs.bottomRightMotorVelocityRadPerSec = bottomRight.velocityRadPerSec();
+
+    inputs.connected =
+        topLeft.valid()
+            && topRight.valid()
+            && bottomLeft.valid()
+            && bottomRight.valid()
+            && wheelPosition.isValid();
+    inputs.busVoltage = topRight.busVolts();
+    inputs.totalAmps =
+        topLeft.currentAmps()
+            + topRight.currentAmps()
+            + bottomLeft.currentAmps()
+            + bottomRight.currentAmps();
+
+    inputs.shooterWheelVelocityRadPerSec = topRight.velocityRadPerSec() / SHOOTER_WHEEL_GEAR_RATIO;
+    inputs.shooterWheelPosition =
+        wheelPosition.get() * ENCODER_POSITION_CONVERSION / SHOOTER_WHEEL_GEAR_RATIO;
+  }
+
+  @Override
+  public void applyOutputs(ShooterRequest request) {
+    switch (request.mode()) {
+      case VOLTAGE -> setAllVolts(request.targetVolts());
+      case VELOCITY -> setAllVolts(ShooterIO.feedforwardVolts(request.targetVelocityRadPerSec()));
       case STOP -> {
         topLeftMotor.stopMotor();
         topRightMotor.stopMotor();
@@ -131,5 +131,12 @@ public class ShooterIOSparkMax implements ShooterIO {
         bottomRightMotor.stopMotor();
       }
     }
+  }
+
+  private void setAllVolts(double volts) {
+    topLeftMotor.setVoltage(volts);
+    topRightMotor.setVoltage(volts);
+    bottomLeftMotor.setVoltage(volts);
+    bottomRightMotor.setVoltage(volts);
   }
 }

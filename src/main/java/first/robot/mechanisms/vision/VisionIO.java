@@ -17,11 +17,7 @@ public interface VisionIO {
   public static record TargetObservation(Rotation2d tx, Rotation2d ty) {}
 
   public static record PoseObservation(
-      double timestamp,
-      Pose3d pose,
-      double ambiguity,
-      int tagCount,
-      double averageTagDistance) {}
+      double timestamp, Pose3d pose, double ambiguity, int tagCount, double averageTagDistance) {}
 
   public default void updateInputs(VisionIOInputs inputs) {}
 }

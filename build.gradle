@@ -2,11 +2,16 @@ plugins {
     id "java"
     id "application"
     id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
+    id "com.diffplug.spotless" version "8.0.0"
 }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
+}
+
+repositories {
+    mavenCentral() // the code formatter
 }
 
 def ROBOT_MAIN_CLASS = "first.Main"
@@ -73,6 +78,8 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // Each test class builds its own robot, and mechanisms can only be created once per JVM.
+    forkEvery = 1
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
@@ -94,3 +101,40 @@ jar {
 tasks.withType(JavaCompile) {
     options.compilerArgs.add '-XDstringConcat=inline'
 }
+
+// Code formatting. "./gradlew spotlessApply" formats everything; the build does not fail on
+// unformatted code, so formatting never blocks a deploy.
+spotless {
+    enforceCheck = false
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+// Project tools, also available from VS Code: Terminal > Run Task. See README.md, "Tools".
+sourceSets {
+    tools {
+        java.srcDir 'src/tools/java'
+    }
+}
+
+def robotTool = { String taskName, String mainClassName, String summary, List<String> options ->
+    tasks.register(taskName, JavaExec) {
+        group = 'robot tools'
+        description = summary
+        classpath = sourceSets.tools.runtimeClasspath
+        mainClass = mainClassName
+        workingDir = projectDir
+        standardInput = System.in
+        args options.findAll { project.hasProperty(it) }.collect { "${it}=${project.property(it)}" }
+        finalizedBy 'spotlessApply'
+    }
+}
+
+robotTool('newSubsystem', 'tools.NewSubsystem', 'Creates a mechanism: -Psubsystem=Climber -Pmotor=sparkmax|talonfx -Pcontrol=voltage|position', ['subsystem', 'motor', 'control'])
+robotTool('newAuto', 'tools.NewAuto', 'Builds an autonomous routine step by step (interactive)', [])
+robotTool('canIds', 'tools.CanIds', 'Lists CAN IDs, or changes one: -Pdevice=NAME -Probot=comp2026 -Pid=12', ['device', 'robot', 'id', 'add', 'ids'])

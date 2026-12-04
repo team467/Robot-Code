@@ -12,10 +12,10 @@ public class IndexerIOSim implements IndexerIO {
   }
 
   @Override
-  public void applyOutputs(IndexerIOOutputs outputs) {
+  public void applyOutputs(IndexerRequest request) {
     appliedVolts =
-        outputs.mode == IndexerIOOutputMode.VOLTAGE
-            ? Math.clamp(outputs.targetVolts, -12.0, 12.0)
+        request.mode() == IndexerIOOutputMode.VOLTAGE
+            ? Math.clamp(request.targetVolts(), -12.0, 12.0)
             : 0.0;
   }
 }

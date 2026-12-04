@@ -1,9 +1,9 @@
 package first.robot.mechanisms.indexer;
 
+import first.robot.mechanisms.framework.StateIO;
 import org.littletonrobotics.junction.AutoLog;
-import org.littletonrobotics.junction.AutoLogOutput;
 
-public interface IndexerIO {
+public interface IndexerIO extends StateIO<IndexerIO.IndexerIOInputs, IndexerIO.IndexerRequest> {
   @AutoLog
   public static class IndexerIOInputs {
     public boolean connected = false;
@@ -12,26 +12,16 @@ public interface IndexerIO {
     public double feedUpAmps = 0.0;
   }
 
-  public default void updateInputs(IndexerIOInputs inputs) {}
-
   public static enum IndexerIOOutputMode {
     VOLTAGE,
     STOP
   }
 
-  public static class IndexerIOOutputs {
-    @AutoLogOutput(key = "Indexer/Output Mode")
-    public IndexerIOOutputMode mode = IndexerIOOutputMode.STOP;
+  public record IndexerRequest(IndexerIOOutputMode mode, double targetVolts) {
+    public static final IndexerRequest STOP = new IndexerRequest(IndexerIOOutputMode.STOP, 0.0);
 
-    @AutoLogOutput(key = "Indexer/Target Volts")
-    public double targetVolts = 0.0;
-  }
-
-  public default void applyOutputs(IndexerIOOutputs outputs) {}
-
-  /** One full periodic pass: read the system, then execute the requested outputs. */
-  public default void cycle(IndexerIOInputs inputs, IndexerIOOutputs outputs) {
-    updateInputs(inputs);
-    applyOutputs(outputs);
+    public static IndexerRequest volts(double volts) {
+      return new IndexerRequest(IndexerIOOutputMode.VOLTAGE, volts);
+    }
   }
 }

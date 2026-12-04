@@ -1,7 +1,7 @@
 package first.robot.util;
 
-import static first.robot.constants.FieldConstants.fieldLength;
-import static first.robot.constants.FieldConstants.fieldWidth;
+import static first.robot.constants.FieldConstants.FIELD_LENGTH;
+import static first.robot.constants.FieldConstants.FIELD_WIDTH;
 
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
@@ -18,11 +18,11 @@ public final class AllianceFlipUtil {
   }
 
   public static double applyX(double x) {
-    return shouldFlip() ? fieldLength - x : x;
+    return shouldFlip() ? FIELD_LENGTH - x : x;
   }
 
   public static double applyY(double y) {
-    return shouldFlip() ? fieldWidth - y : y;
+    return shouldFlip() ? FIELD_WIDTH - y : y;
   }
 
   public static Translation2d apply(Translation2d translation) {
@@ -45,6 +45,6 @@ public final class AllianceFlipUtil {
   }
 
   public static Pose2d reflectY(Pose2d pose) {
-    return new Pose2d(pose.getX(), fieldWidth - pose.getY(), pose.getRotation().unaryMinus());
+    return new Pose2d(pose.getX(), FIELD_WIDTH - pose.getY(), pose.getRotation().unaryMinus());
   }
 }

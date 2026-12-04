@@ -8,7 +8,6 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.N1;
@@ -39,10 +38,6 @@ public class Vision {
     Scheduler.getDefault().addPeriodic(this::periodic);
   }
 
-  public Rotation2d getTargetX(int cameraIndex) {
-    return inputs[cameraIndex].latestTargetObservation.tx();
-  }
-
   private void periodic() {
     for (int i = 0; i < io.length; i++) {
       io[i].updateInputs(inputs[i]);
@@ -63,20 +58,18 @@ public class Vision {
       List<Pose3d> robotPosesRejected = new ArrayList<>();
 
       for (int tagId : inputs[cameraIndex].tagIds) {
-        aprilTagLayout.getTagPose(tagId).ifPresent(tagPoses::add);
+        APRIL_TAG_LAYOUT.getTagPose(tagId).ifPresent(tagPoses::add);
       }
 
       for (var observation : inputs[cameraIndex].poseObservations) {
         boolean rejectPose =
             observation.tagCount() == 0
-                || (observation.tagCount() == 1
-                    && observation.ambiguity() > maxAmbiguity)
-                || Math.abs(observation.pose().getZ()) > maxZError
-
+                || (observation.tagCount() == 1 && observation.ambiguity() > MAX_AMBIGUITY)
+                || Math.abs(observation.pose().getZ()) > MAX_Z_ERROR
                 || observation.pose().getX() < 0.0
-                || observation.pose().getX() > aprilTagLayout.getFieldLength()
+                || observation.pose().getX() > APRIL_TAG_LAYOUT.getFieldLength()
                 || observation.pose().getY() < 0.0
-                || observation.pose().getY() > aprilTagLayout.getFieldWidth();
+                || observation.pose().getY() > APRIL_TAG_LAYOUT.getFieldWidth();
 
         robotPoses.add(observation.pose());
         if (rejectPose) {
@@ -87,11 +80,11 @@ public class Vision {
 
         double stdDevFactor =
             Math.pow(observation.averageTagDistance(), 2.0) / observation.tagCount();
-        double linearStdDev = linearStdDevBaseline * stdDevFactor;
-        double angularStdDev = angularStdDevBaseline * stdDevFactor;
-        if (cameraIndex < cameraStdDevFactors.length) {
-          linearStdDev *= cameraStdDevFactors[cameraIndex];
-          angularStdDev *= cameraStdDevFactors[cameraIndex];
+        double linearStdDev = LINEAR_STD_DEV_BASELINE * stdDevFactor;
+        double angularStdDev = ANGULAR_STD_DEV_BASELINE * stdDevFactor;
+        if (cameraIndex < CAMERA_STD_DEV_FACTORS.length) {
+          linearStdDev *= CAMERA_STD_DEV_FACTORS[cameraIndex];
+          angularStdDev *= CAMERA_STD_DEV_FACTORS[cameraIndex];
         }
 
         consumer.accept(

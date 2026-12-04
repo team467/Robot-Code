@@ -1,4 +1,4 @@
-package first.robot.mechanisms.Intake.Extend;
+package first.robot.mechanisms.intake.extend;
 
 public class IntakeExtendIOSim implements IntakeExtendIO {
   private static final double DT = 0.02;
@@ -27,16 +27,16 @@ public class IntakeExtendIOSim implements IntakeExtendIO {
   }
 
   @Override
-  public void applyOutputs(IntakeExtendIOOutputs outputs) {
-    switch (outputs.mode) {
+  public void applyOutputs(IntakeExtendRequest request) {
+    switch (request.mode()) {
       case POSITION -> {
-        double error = outputs.targetPosition - position;
+        double error = request.targetPosition() - position;
         double step = Math.max(-MAX_SPEED * DT, Math.min(MAX_SPEED * DT, error));
         velocity = step / DT;
         appliedVolts = velocity / VOLTS_TO_SPEED;
       }
       case VOLTAGE -> {
-        appliedVolts = outputs.targetVolts;
+        appliedVolts = request.targetVolts();
         velocity = appliedVolts * VOLTS_TO_SPEED;
       }
       case STOP -> {

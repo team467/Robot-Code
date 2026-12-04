@@ -1,15 +1,13 @@
 package first.robot.commands.auto;
 
 import static org.wpilib.units.Units.Meters;
-import static org.wpilib.units.Units.Seconds;
 
-import first.robot.Orchestrator;
-import first.robot.constants.IntakeConstants;
+import first.robot.RobotCommands;
 import first.robot.mechanisms.swerve.Drive;
 import first.robot.util.AllianceFlipUtil;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.ParallelGroupBuilder;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.Units;
@@ -25,15 +23,12 @@ public class Autos {
 
   private final AutoPositions poseA =
       new AutoPositions(
-           new Pose2d(3.457, 4.941, new Rotation2d(Units.degreesToRadians(-55.305))),
-           new Pose2d(
-              7.7052903175354, 5.8276801109313965, Rotation2d.fromDegrees(0.0)),
-           new Pose2d(6.1, 5.574310302734375, Rotation2d.fromDegrees(0)),
-           new Pose2d(
-              3.0666706562042236, 5.574310302734375, Rotation2d.fromDegrees(0.0)),
-           new Pose2d(
-              3.086160182952881, 5.437880039215088, Rotation2d.fromDegrees(0)),
-           new Pose2d(
+          new Pose2d(3.457, 4.941, new Rotation2d(Units.degreesToRadians(-55.305))),
+          new Pose2d(7.7052903175354, 5.8276801109313965, Rotation2d.fromDegrees(0.0)),
+          new Pose2d(6.1, 5.574310302734375, Rotation2d.fromDegrees(0)),
+          new Pose2d(3.0666706562042236, 5.574310302734375, Rotation2d.fromDegrees(0.0)),
+          new Pose2d(3.086160182952881, 5.437880039215088, Rotation2d.fromDegrees(0)),
+          new Pose2d(
               3.086160182952881, 5.437880039215088, Rotation2d.fromRadians(-0.7553977556351216)));
 
   private final AutoPositions poseB =
@@ -45,288 +40,269 @@ public class Autos {
           AllianceFlipUtil.reflectY(poseA.overBumpAllianceAlt),
           AllianceFlipUtil.reflectY(poseA.shootFromCorner));
 
+  private static final double CORNER_RPM = 1240;
+  private static final double CORNER_OVER_BUMP_RPM = 1250;
+
+  private static final double FIRST_CYCLE_END_DISTANCE = 2.769;
+  private static final double SECOND_CYCLE_END_DISTANCE = 2.869;
+  private static final double DEPOT_END_DISTANCE = 3.185;
+  private static final double DEPOT_FROM_CENTER_END_DISTANCE = 4.285;
+
+  private static final double INTAKE_TUCKED_POS = 0.0;
+
+  private static final double TUCK_DELAY = 2;
+
   private final Drive drive;
-  private final Orchestrator orchestrator;
+  private final RobotCommands commands;
 
-  public Autos(Drive drive, Orchestrator orchestrator) {
+  public Autos(Drive drive, RobotCommands commands) {
     this.drive = drive;
-    this.orchestrator = orchestrator;
+    this.commands = commands;
   }
-
-  private static final Supplier<Pose2d> depotPoseStopPoint =
-      () -> new Pose2d(1.7998201847076416, 5.983600616455078, Rotation2d.fromDegrees(180));
-  private static final Supplier<Pose2d> depotPose =
-      () -> new Pose2d(0.45501017570495605, 5.983600616455078, Rotation2d.fromDegrees(180));
 
   private static final Supplier<Pose2d> startAside =
       () -> AllianceFlipUtil.apply(new Pose2d(4.295, 7.531, new Rotation2d(0.000)));
   private static final Supplier<Pose2d> startBside =
       () -> AllianceFlipUtil.apply(new Pose2d(4.295, 0.538, new Rotation2d(0.000)));
-  private static final Supplier<Pose2d> startDepot =
-      () -> AllianceFlipUtil.apply(new Pose2d(3.630, 5.844, new Rotation2d(0.000)));
   private static final Supplier<Pose2d> center =
       () -> AllianceFlipUtil.apply(new Pose2d(3.581, 4.027, Rotation2d.PI));
 
-  private static Command deadline(Command main, Command... others) {
-    return new ParallelGroupBuilder().requiring(main).optional(others).withAutomaticName();
+  private Command routine(String name, Consumer<AutoScript> timeline) {
+    return commands.owningMechanisms(
+        "Auto." + name, coroutine -> timeline.accept(new AutoScript(coroutine)));
   }
 
-  private static Command parallel(Command... commands) {
-    return Command.parallel(commands).withAutomaticName();
-  }
-
-  private static Command sequence(Command... commands) {
-    return Command.sequence(commands).withAutomaticName();
-  }
-
-  private static Command waitSeconds(double seconds) {
-    return Command.waitFor(Seconds.of(seconds)).named("Wait[" + seconds + "s]");
-  }
-
-  private static Command timeout(Command command, double seconds) {
-    return command.withTimeout(Seconds.of(seconds));
-  }
-
-  private static Command after(double seconds, Command command) {
-    return sequence(waitSeconds(seconds), command);
-  }
-
-  private static Command runOnce(String name, Runnable action) {
-    return Command.noRequirements(coroutine -> action.run()).named(name);
-  }
-
-  private static Command repeatedly(Supplier<Command> command) {
-    return Command.noRequirements(
-            coroutine -> {
-              while (true) {
-                coroutine.await(command.get());
-                coroutine.yield();
-              }
-            })
-        .named("Repeatedly");
-  }
-
-  private Command resetPose(Supplier<Pose2d> pose) {
-    return runOnce("ResetPose", () -> drive.setPose(pose.get()));
-  }
-
-  private Command ppCycle(String path, Supplier<Pose2d> startPose) {
-    return sequence(resetPose(startPose), ppCycleConnect(path));
-  }
-
-  private Command ppCycleConnect(String path) {
-    return sequence(
-        timeout(
-            deadline(
-                drive.followPath(path),
-                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
-                orchestrator.spinUpShooterHub()),
-            14.5),
-        timeout(orchestrator.aimToHub(), 2.5),
-        timeout(parallel(orchestrator.spinUpShooter(1215), orchestrator.feedUp()), 2.5),
-        parallel(
-            orchestrator.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS),
-            orchestrator.spinUpShooter(1214),
-            orchestrator.feedUp()));
-  }
-
-  private Command aimAndShootRegression(double intakeDelay, double feedDelay, Double shootSeconds) {
-    Command shoot =
-        parallel(
-            after(intakeDelay, orchestrator.slowlyBringInIntake()),
-            repeatedly(() -> timeout(orchestrator.aimToHub(), 1)),
-            orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-            after(feedDelay, orchestrator.feedUp()));
-    return sequence(
-        deadline(
-            timeout(timeout(orchestrator.aimToHub(), 1), 2.5),
-            orchestrator.spinUpShooterDistance(orchestrator.getHubDistance())),
-        shootSeconds == null ? shoot : timeout(shoot, shootSeconds));
-  }
-
-  private Command ppCycleRegression(String path, Supplier<Pose2d> startPose) {
-    return sequence(
-        resetPose(startPose),
-        timeout(
-            deadline(
-                drive.followPath(path),
-                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
-                after(5.7, orchestrator.spinUpShooterDistance(() -> Meters.of(2.769)))),
-            15.5),
-        aimAndShootRegression(0.4, 0.4, 1.6));
-  }
-
-  private Command ppCycleRegressionCustom(
-      String path, Supplier<Pose2d> startPose, double endDistance) {
-    return sequence(
-        resetPose(startPose),
-        timeout(
-            deadline(
-                drive.followPath(path),
-                sequence(
-                    timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.FUNNEL_POS), 4.5),
-                    orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-                after(5.7, orchestrator.spinUpShooterDistance(() -> Meters.of(endDistance)))),
-            15.5),
-        aimAndShootRegression(0.4, 0.4, 1.6));
-  }
-
-  private Command ppCycleRegressionDepo(String path) {
-    return sequence(
-        timeout(
-            deadline(
-                drive.followPath(path),
-                orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS),
-                orchestrator.spinUpShooterDistance(() -> Meters.of(3.185))),
-            14.5),
-        aimAndShootRegression(0.9, 0.9, null));
-  }
-
-  private Command ppCycleRegressionConnect(String path) {
-    return sequence(
-        timeout(
-            deadline(
-                drive.followPath(path),
-                timeout(orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS), 5.5),
-                after(5.5, orchestrator.spinUpShooterDistance(() -> Meters.of(2.869)))),
-            14.5),
-        aimAndShootRegression(0.7, 0.4, null));
-  }
-
-  private Command pp2CycleRegression(String path1, String path2, Supplier<Pose2d> startPose) {
-    return sequence(
-        timeout(ppCycleRegression(path1, startPose), 14.5),
-        timeout(orchestrator.stopShootingAuto(), 0.1),
-        ppCycleRegressionConnect(path2));
-  }
-
-  public Command ppDepot() {
-    return sequence(timeout(EightBalls(), 8.2), ppCycleRegressionDepo("Depot+Outpost"));
-  }
-
-  public Command ppB2CycleRightRegression() {
-    return pp2CycleRegression("B-Cycle1", "B-Cycle2", startBside);
-  }
-
-  public Command ppA2CycleRightRegression() {
-    return pp2CycleRegression("A-Cycle1", "A-Cycle2", startAside);
-  }
-
-  public Command ppA1CycleRegression() {
-    return ppCycleRegression("A-Cycle1", startAside);
-  }
-
-  public Command ppB1CycleRegression() {
-    return ppCycleRegression("B-Cycle1", startBside);
-  }
-
-  public Command ppDepotOutpost() {
-    return ppCycleRegressionCustom("Depot+Outpost", center, 4.285);
-  }
-
-  public Command followPath(String path) {
-    return drive.followPath(path);
-  }
-
-  AutoPositions getPoses(boolean isA) {
-    if (isA) {
-      return poseA;
-    }
-    return poseB;
+  private static Command step(String name, Consumer<AutoScript> timeline) {
+    return Command.noRequirements(coroutine -> timeline.accept(new AutoScript(coroutine)))
+        .named("Auto." + name);
   }
 
   private Command driveTo(Pose2d bluePose) {
-    return new DriveToPose(drive, () -> AllianceFlipUtil.apply(bluePose));
+    return commands.driveToPose(() -> AllianceFlipUtil.apply(bluePose));
   }
 
-  private Command ccManualAuto(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return sequence(
-        deadline(
-            timeout(driveTo(poses.intakeSimple), 5),
-            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        timeout(driveTo(poses.overBumpAllianceAlt), 5),
-        timeout(orchestrator.stopIntakeCommand(), 0.05),
-        deadline(timeout(orchestrator.driveToHub(), 3), orchestrator.spinUpShooterHub()),
-        parallel(
-            orchestrator.spinUpShooterHub(),
-            orchestrator.feedUp(),
-            after(2, orchestrator.extendToAngleAndIntake(0.0))));
+  private Command spinUpForHub() {
+    return commands.spinUpShooterDistance(commands.hubDistance());
   }
 
-  public Command ACCManualAuto() {
-    return ccManualAuto(true);
+  private Command spinUpForDistance(double meters) {
+    return commands.spinUpShooterDistance(() -> Meters.of(meters));
   }
 
-  public Command BCCManualAuto() {
-    return ccManualAuto(false);
+  public Command ppA1CycleRegression() {
+    return firstCycle("A-Cycle1", startAside);
   }
 
-  private Command ccManualAutoAlt(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return sequence(
-        deadline(
-            timeout(driveTo(poses.intakeSimple), 5),
-            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        timeout(driveTo(poses.overBumpAllianceAlt), 3.5),
-        timeout(orchestrator.stopIntakeCommand(), 0.05),
-        deadline(timeout(driveTo(poses.shootFromCorner), 2), orchestrator.spinUpShooter(1240)),
-        parallel(
-            orchestrator.spinUpShooter(1240),
-            orchestrator.feedUp(),
-            after(2, orchestrator.extendToAngleAndIntake(0.0))));
+  public Command ppB1CycleRegression() {
+    return firstCycle("B-Cycle1", startBside);
   }
 
-  public Command ACCManuelAutoAlt() {
-    return ccManualAutoAlt(true);
+  public Command ppA2CycleRightRegression() {
+    return twoCycles("A-Cycle1", "A-Cycle2", startAside);
   }
 
-  public Command BCCManuelAutoAlt() {
-    return ccManualAutoAlt(false);
+  public Command ppB2CycleRightRegression() {
+    return twoCycles("B-Cycle1", "B-Cycle2", startBside);
   }
 
-  private Command ccManualAutoOverBump(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return sequence(
-        deadline(
-            timeout(driveTo(poses.intakeSimple), 5),
-            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        timeout(driveTo(poses.overBumpAllianceAlt), 3.5),
-        timeout(orchestrator.stopIntakeCommand(), 0.05),
-        deadline(timeout(driveTo(poses.shootFromCorner), 2), orchestrator.spinUpShooter(1250)),
-        deadline(
-            waitSeconds(5),
-            orchestrator.spinUpShooter(1250),
-            orchestrator.feedUp(),
-            after(2, orchestrator.extendToAngleAndIntake(0.0))),
-        timeout(orchestrator.stopIntakeCommand(), 0.05),
-        orchestrator.stopShooter(),
-        timeout(driveTo(poses.overBumpAllianceAlt), 2),
-        deadline(
-            timeout(driveTo(poses.intakeSimple), 3.5),
-            orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)));
+  public Command ppDepotOutpost() {
+    return routine(
+        "DepotOutpost",
+        auto -> {
+          drive.setPose(center.get());
+          auto.runWhile(commands.followPath("Depot+Outpost"), 15.5, funnelThenIntake());
+          aimAtHub(auto);
+          auto.run(shootWhileAiming(0.4, 0.4), 1.6);
+        });
   }
 
-  public Command ACCManualAutoOverBump() {
-    return ccManualAutoOverBump(true);
+  private Command funnelThenIntake() {
+    return step(
+        "FunnelThenIntake",
+        auto -> {
+          auto.run(commands.funnelAndIntake(), 4.5);
+          auto.start(commands.extendAndIntake());
+          auto.pause(1.2);
+          auto.run(spinUpForDistance(DEPOT_FROM_CENTER_END_DISTANCE));
+        });
   }
 
-  public Command BCCManualAutoOverBump() {
-    return ccManualAutoOverBump(false);
+  public Command ppDepot() {
+    return routine(
+        "Depot",
+        auto -> {
+          auto.run(eightBalls(), 8.2);
+          auto.runWhile(
+              commands.followPath("Depot+Outpost"),
+              14.5,
+              commands.extendAndIntake(),
+              spinUpForDistance(DEPOT_END_DISTANCE));
+          aimAtHub(auto);
+          auto.run(shootWhileAiming(0.9, 0.9));
+        });
   }
 
-  public Command EightBalls() {
-    return sequence(
-        deadline(
-            timeout(orchestrator.driveToHub(), 3.0),
-            orchestrator.spinUpShooterDistance(orchestrator.getHubDistance())),
-        timeout(
-            parallel(
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                after(1, orchestrator.feedUp())),
-            5.2));
+  private Command firstCycle(String path, Supplier<Pose2d> startPose) {
+    return routine(
+        "Cycle[" + path + "]",
+        auto -> {
+          drive.setPose(startPose.get());
+          auto.runWhile(
+              commands.followPath(path),
+              15.5,
+              intakeThenSpinUp(5.5, 5.7, FIRST_CYCLE_END_DISTANCE));
+          aimAtHub(auto);
+          auto.run(shootWhileAiming(0.4, 0.4), 1.6);
+        });
+  }
+
+  private Command twoCycles(String firstPath, String secondPath, Supplier<Pose2d> startPose) {
+    return routine(
+        "TwoCycles[" + firstPath + ", " + secondPath + "]",
+        auto -> {
+          auto.run(firstCycle(firstPath, startPose), 14.5);
+          auto.run(commands.stopShootingAuto(), 0.1);
+
+          auto.runWhile(
+              commands.followPath(secondPath),
+              14.5,
+              intakeThenSpinUp(5.5, 5.5, SECOND_CYCLE_END_DISTANCE));
+          aimAtHub(auto);
+          auto.run(shootWhileAiming(0.4, 0.7));
+        });
+  }
+
+  private Command intakeThenSpinUp(double intakeSeconds, double spinUpAt, double shotDistance) {
+    return step(
+        "IntakeThenSpinUp",
+        auto -> {
+          auto.run(commands.extendAndIntake(), intakeSeconds);
+          auto.pause(spinUpAt - intakeSeconds);
+          auto.run(spinUpForDistance(shotDistance));
+        });
+  }
+
+  private void aimAtHub(AutoScript auto) {
+    auto.runWhile(commands.aimToHub(), 1, spinUpForHub());
+  }
+
+  private Command shootWhileAiming(double feedDelay, double intakeDelay) {
+    return step(
+        "ShootWhileAiming",
+        auto -> {
+          auto.start(spinUpForHub(), keepAimingAtHub());
+          auto.pause(feedDelay);
+          auto.start(commands.feedUp());
+          auto.pause(intakeDelay - feedDelay);
+          auto.start(commands.slowlyBringInIntake());
+          auto.hold();
+        });
+  }
+
+  private Command keepAimingAtHub() {
+    return step(
+        "KeepAimingAtHub",
+        auto -> {
+          while (true) {
+            auto.run(commands.aimToHub(), 1);
+            auto.nextLoop();
+          }
+        });
+  }
+
+  public Command accManualAuto() {
+    return collectThenShootAtHub(poseA);
+  }
+
+  public Command bccManualAuto() {
+    return collectThenShootAtHub(poseB);
+  }
+
+  public Command accManualAutoAlt() {
+    return collectThenShootFromCorner(poseA);
+  }
+
+  public Command bccManualAutoAlt() {
+    return collectThenShootFromCorner(poseB);
+  }
+
+  public Command accManualAutoOverBump() {
+    return collectShootAndGoBack(poseA);
+  }
+
+  public Command bccManualAutoOverBump() {
+    return collectShootAndGoBack(poseB);
+  }
+
+  public Command eightBalls() {
+    return routine(
+        "EightBalls",
+        auto -> {
+          auto.runWhile(commands.driveToHub(), 3.0, spinUpForHub());
+
+          auto.start(spinUpForHub());
+          auto.pause(1);
+          auto.start(commands.feedUp());
+          auto.pause(4.2);
+        });
+  }
+
+  private Command collectThenShootAtHub(AutoPositions poses) {
+    return routine(
+        "CollectThenShootAtHub",
+        auto -> {
+          collectAndReturn(auto, poses, 5);
+          auto.runWhile(commands.driveToHub(), 3, commands.spinUpShooterHub());
+          shootAndTuck(auto, commands.spinUpShooterHub());
+          auto.hold();
+        });
+  }
+
+  private Command collectThenShootFromCorner(AutoPositions poses) {
+    return routine(
+        "CollectThenShootFromCorner",
+        auto -> {
+          collectAndReturn(auto, poses, 3.5);
+          auto.runWhile(driveTo(poses.shootFromCorner), 2, commands.spinUpShooter(CORNER_RPM));
+          shootAndTuck(auto, commands.spinUpShooter(CORNER_RPM));
+          auto.hold();
+        });
+  }
+
+  private Command collectShootAndGoBack(AutoPositions poses) {
+    return routine(
+        "CollectShootAndGoBack",
+        auto -> {
+          collectAndReturn(auto, poses, 3.5);
+          auto.runWhile(
+              driveTo(poses.shootFromCorner), 2, commands.spinUpShooter(CORNER_OVER_BUMP_RPM));
+          auto.run(shootFromCorner(), 5);
+
+          auto.run(commands.stopRollers(), 0.05);
+          auto.run(commands.stopShooter());
+          auto.run(driveTo(poses.overBumpAllianceAlt), 2);
+          auto.runWhile(driveTo(poses.intakeSimple), 3.5, commands.extendAndIntake());
+        });
+  }
+
+  private Command shootFromCorner() {
+    return step(
+        "ShootFromCorner",
+        auto -> {
+          shootAndTuck(auto, commands.spinUpShooter(CORNER_OVER_BUMP_RPM));
+          auto.hold();
+        });
+  }
+
+  private void collectAndReturn(AutoScript auto, AutoPositions poses, double returnTimeout) {
+    auto.runWhile(driveTo(poses.intakeSimple), 5, commands.extendAndIntake());
+    auto.run(driveTo(poses.overBumpAllianceAlt), returnTimeout);
+    auto.run(commands.stopRollers(), 0.05);
+  }
+
+  private void shootAndTuck(AutoScript auto, Command spinUp) {
+    auto.start(spinUp, commands.feedUp());
+    auto.pause(TUCK_DELAY);
+    auto.start(commands.extendToAngleAndIntake(() -> INTAKE_TUCKED_POS));
   }
 }

@@ -1,14 +1,16 @@
-package first.robot.mechanisms.Intake.Extend;
+package first.robot.mechanisms.intake.extend;
 
-import static first.robot.constants.IntakeConstants.*;
+import static first.robot.mechanisms.intake.IntakeConstants.*;
 
 import com.revrobotics.PersistMode;
+import com.revrobotics.REVLibError;
 import com.revrobotics.RelativeEncoder;
 import com.revrobotics.ResetMode;
 import com.revrobotics.spark.*;
 import com.revrobotics.spark.config.SparkBaseConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import first.robot.Schematic;
+import first.robot.util.tunable.TunableWatchdog;
 import org.wpilib.hardware.discrete.DigitalInput;
 
 public class IntakeExtendIOSparkMax implements IntakeExtendIO {
@@ -20,14 +22,14 @@ public class IntakeExtendIOSparkMax implements IntakeExtendIO {
   public IntakeExtendIOSparkMax() {
     extendMotor =
         new SparkMax(
-            Schematic.canPort, Schematic.intakeExtendCanId, SparkLowLevel.MotorType.kBrushless);
+            Schematic.CAN_PORT, Schematic.INTAKE_EXTEND_CAN_ID, SparkLowLevel.MotorType.kBrushless);
 
     var extendConfig = new SparkMaxConfig();
     extendConfig
         .inverted(false)
         .idleMode(SparkBaseConfig.IdleMode.kCoast)
         .voltageCompensation(12)
-        .smartCurrentLimit((int) INTAKE_EXTEND_MOTOR_CURRENT_LIMIT)
+        .smartCurrentLimit(EXTEND_CURRENT_LIMIT)
         .closedLoop
         .pid(PID_P, PID_I, PID_D)
         .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
@@ -39,6 +41,8 @@ public class IntakeExtendIOSparkMax implements IntakeExtendIO {
     encoder = extendMotor.getEncoder();
     controller = extendMotor.getClosedLoopController();
     limitSwitch = new DigitalInput(EXTEND_LIMIT_ID);
+
+    TunableWatchdog.watch("Intake arm", () -> new double[] {PID_P, PID_I, PID_D}, this::sendGains);
   }
 
   @Override
@@ -64,11 +68,11 @@ public class IntakeExtendIOSparkMax implements IntakeExtendIO {
   }
 
   @Override
-  public void applyOutputs(IntakeExtendIOOutputs outputs) {
-    switch (outputs.mode) {
+  public void applyOutputs(IntakeExtendRequest request) {
+    switch (request.mode()) {
       case POSITION ->
-          controller.setSetpoint(outputs.targetPosition, SparkLowLevel.ControlType.kPosition);
-      case VOLTAGE -> extendMotor.setVoltage(outputs.targetVolts);
+          controller.setSetpoint(request.targetPosition(), SparkLowLevel.ControlType.kPosition);
+      case VOLTAGE -> extendMotor.setVoltage(request.targetVolts());
       case STOP -> extendMotor.stopMotor();
     }
   }
@@ -76,5 +80,13 @@ public class IntakeExtendIOSparkMax implements IntakeExtendIO {
   @Override
   public void resetPosition() {
     encoder.setPosition(0.0);
+  }
+
+  private boolean sendGains() {
+    var gains = new SparkMaxConfig();
+    gains.closedLoop.pid(PID_P, PID_I, PID_D);
+    return extendMotor.configure(
+            gains, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters)
+        == REVLibError.kOk;
   }
 }

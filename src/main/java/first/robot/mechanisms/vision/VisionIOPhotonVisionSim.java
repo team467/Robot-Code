@@ -1,6 +1,6 @@
 package first.robot.mechanisms.vision;
 
-import static first.robot.mechanisms.vision.VisionConstants.aprilTagLayout;
+import static first.robot.mechanisms.vision.VisionConstants.APRIL_TAG_LAYOUT;
 
 import java.util.function.Supplier;
 import org.photonvision.simulation.PhotonCameraSim;
@@ -23,10 +23,10 @@ public class VisionIOPhotonVisionSim extends VisionIOPhotonVision {
     stepsSim = visionSim == null;
     if (stepsSim) {
       visionSim = new VisionSystemSim("main");
-      visionSim.addAprilTags(aprilTagLayout);
+      visionSim.addAprilTags(APRIL_TAG_LAYOUT);
     }
 
-    var cameraSim = new PhotonCameraSim(camera, new SimCameraProperties(), aprilTagLayout);
+    var cameraSim = new PhotonCameraSim(camera, new SimCameraProperties(), APRIL_TAG_LAYOUT);
     visionSim.addCamera(cameraSim, robotToCamera);
   }
 

@@ -1,23 +1,23 @@
 package first.robot;
 
-import com.pathplanner.lib.command3.AutoBuilder;
-import com.pathplanner.lib.command3.NamedCommands;
-import first.robot.constants.FieldConstants;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIO;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIOSim;
-import first.robot.mechanisms.Intake.Extend.IntakeExtendIOSparkMax;
-import first.robot.mechanisms.Intake.Intake;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIO;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIOSim;
-import first.robot.mechanisms.Intake.Rollers.IntakeRollerIOTalonFX;
+import first.robot.RobotCommands.SysIdDirection;
+import first.robot.commands.auto.Autos;
+import first.robot.mechanisms.framework.StateComponent;
 import first.robot.mechanisms.indexer.Indexer;
 import first.robot.mechanisms.indexer.IndexerIO;
 import first.robot.mechanisms.indexer.IndexerIOSim;
 import first.robot.mechanisms.indexer.IndexerIOSparkMax;
-import first.robot.mechanisms.magicCarpet.MagicCarpet;
-import first.robot.mechanisms.magicCarpet.MagicCarpetIO;
-import first.robot.mechanisms.magicCarpet.MagicCarpetIOSim;
-import first.robot.mechanisms.magicCarpet.MagicCarpetIOSparkMax;
+import first.robot.mechanisms.intake.Intake;
+import first.robot.mechanisms.intake.extend.IntakeExtendIO;
+import first.robot.mechanisms.intake.extend.IntakeExtendIOSim;
+import first.robot.mechanisms.intake.extend.IntakeExtendIOSparkMax;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIO;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIOSim;
+import first.robot.mechanisms.intake.rollers.IntakeRollerIOTalonFX;
+import first.robot.mechanisms.magiccarpet.MagicCarpet;
+import first.robot.mechanisms.magiccarpet.MagicCarpetIO;
+import first.robot.mechanisms.magiccarpet.MagicCarpetIOSim;
+import first.robot.mechanisms.magiccarpet.MagicCarpetIOSparkMax;
 import first.robot.mechanisms.shooter.Shooter;
 import first.robot.mechanisms.shooter.ShooterIO;
 import first.robot.mechanisms.shooter.ShooterIOSim;
@@ -33,10 +33,8 @@ import first.robot.mechanisms.vision.VisionConstants;
 import first.robot.mechanisms.vision.VisionIO;
 import first.robot.mechanisms.vision.VisionIOPhotonVision;
 import first.robot.mechanisms.vision.VisionIOPhotonVisionSim;
-import first.robot.commands.auto.Autos;
-import first.robot.constants.IntakeConstants;
 import first.robot.opmodes.auto.CommandOpMode;
-import first.robot.opmodes.auto.PathPlannerAutoOpMode;
+import first.robot.util.tunable.TunableConstants;
 import java.io.File;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.AutoLogOutputManager;
@@ -66,14 +64,16 @@ public class Robot extends OpModeRobot {
   @NotLogged public final Indexer indexer;
   @NotLogged public final CommandGamepad driverController = new CommandGamepad(0);
   @NotLogged public final CommandGamepad operatorController = new CommandGamepad(1);
-  @NotLogged public final Orchestrator orchestrator;
+  @NotLogged public final RobotCommands commands;
 
   private final Scheduler scheduler = Scheduler.getDefault();
 
   public Robot() {
     startLogger();
 
-    switch (Constants.currentMode) {
+    TunableConstants.registerAll(Robot.class);
+
+    switch (Constants.CURRENT_MODE) {
       case REAL -> {
         drive =
             new Drive(
@@ -90,7 +90,7 @@ public class Robot extends OpModeRobot {
             new Vision(
                 drive::addVisionMeasurement,
                 new VisionIOPhotonVision(
-                    VisionConstants.camera2Name, VisionConstants.robotToCamera2));
+                    VisionConstants.CAMERA2_NAME, VisionConstants.ROBOT_TO_CAMERA2));
       }
       case SIM -> {
         drive =
@@ -108,72 +108,50 @@ public class Robot extends OpModeRobot {
             new Vision(
                 drive::addVisionMeasurement,
                 new VisionIOPhotonVisionSim(
-                    VisionConstants.camera2Name, VisionConstants.robotToCamera2, drive::getPose));
+                    VisionConstants.CAMERA2_NAME,
+                    VisionConstants.ROBOT_TO_CAMERA2,
+                    drive::getPose));
       }
       default -> {
         drive =
             new Drive(
-                new GyroIO() {}, new ModuleIO() {}, new ModuleIO() {}, new ModuleIO() {},
+                new GyroIO() {},
+                new ModuleIO() {},
+                new ModuleIO() {},
+                new ModuleIO() {},
                 new ModuleIO() {});
         intake = new Intake(new IntakeExtendIO() {}, new IntakeRollerIO() {});
         shooter = new Shooter(new ShooterIO() {});
         magicCarpet = new MagicCarpet(new MagicCarpetIO() {});
         indexer = new Indexer(new IndexerIO() {});
-        vision =
-            new Vision(
-                drive::addVisionMeasurement, new VisionIO() {});
+        vision = new Vision(drive::addVisionMeasurement, new VisionIO() {});
       }
     }
 
-    orchestrator =
-        new Orchestrator(drive, magicCarpet, shooter, indexer, intake, driverController);
+    commands = new RobotCommands(drive, magicCarpet, shooter, indexer, intake);
 
-    drive.setDefaultCommand(drive.idle());
-    shooter.setDefaultCommand(orchestrator.shooterIdle());
-    intake.setDefaultCommand(orchestrator.intakeIdle());
-    indexer.setDefaultCommand(orchestrator.indexerIdle());
-    magicCarpet.setDefaultCommand(orchestrator.runMagicCarpetWhile(indexer::isRunning));
+    drive.setDefaultCommand(commands.driveIdle());
+    shooter.setDefaultCommand(commands.shooterIdle());
+    intake.setDefaultCommand(commands.intakeIdle());
+    indexer.setDefaultCommand(commands.indexerIdle());
+    magicCarpet.setDefaultCommand(commands.runMagicCarpetWhile(indexer::isRunning));
 
-    registerPathPlannerAutos();
     registerCommandOpModes();
 
     AutoLogOutputManager.addObject(this);
   }
 
-  private void registerPathPlannerAutos() {
-    NamedCommands.registerCommand("Intake", orchestrator.intake());
-    NamedCommands.registerCommand("Stow", orchestrator.stow());
-    NamedCommands.registerCommand("HomeIntake", orchestrator.homeIntake());
-    NamedCommands.registerCommand("RunMagicCarpet", orchestrator.runMagicCarpet());
-    NamedCommands.registerCommand("RunIndexer", orchestrator.runIndexer());
-    NamedCommands.registerCommand("ReverseIndexer", orchestrator.reverseIndexer());
-    NamedCommands.registerCommand(
-        "ShootAtHub",
-        Command.noRequirements(
-                coroutine -> FieldConstants.targetHub().ifPresent(hub -> coroutine.await(orchestrator.shootAt(hub))))
-            .named("Robot.ShootAtHub"));
-
-    for (String autoName : AutoBuilder.getAllAutoNames()) {
-      addOpMode(
-          RobotMode.AUTONOMOUS,
-          autoName,
-          "PathPlanner",
-          () -> new PathPlannerAutoOpMode(autoName));
-    }
-    publishOpModes();
-  }
-
   private void registerCommandOpModes() {
-    Autos autos = new Autos(drive, orchestrator);
+    Autos autos = new Autos(drive, commands);
 
     String manual = "Manual Autos";
-    addCommandOpMode("Manual A-CC", manual, autos::ACCManualAuto);
-    addCommandOpMode("Manual A-CC-Improved", manual, autos::ACCManuelAutoAlt);
-    addCommandOpMode("Manual A-CC-Over-Bump", manual, autos::ACCManualAutoOverBump);
-    addCommandOpMode("Manual B-CC", manual, autos::BCCManualAuto);
-    addCommandOpMode("Manual B-CC-Improved", manual, autos::BCCManuelAutoAlt);
-    addCommandOpMode("Manual B-CC-Over-Bump", manual, autos::BCCManualAutoOverBump);
-    addCommandOpMode("8 Ball Auto", manual, autos::EightBalls);
+    addCommandOpMode("Manual A-CC", manual, autos::accManualAuto);
+    addCommandOpMode("Manual A-CC-Improved", manual, autos::accManualAutoAlt);
+    addCommandOpMode("Manual A-CC-Over-Bump", manual, autos::accManualAutoOverBump);
+    addCommandOpMode("Manual B-CC", manual, autos::bccManualAuto);
+    addCommandOpMode("Manual B-CC-Improved", manual, autos::bccManualAutoAlt);
+    addCommandOpMode("Manual B-CC-Over-Bump", manual, autos::bccManualAutoOverBump);
+    addCommandOpMode("8 Ball Auto", manual, autos::eightBalls);
 
     String pp = "PathPlanner Cycles";
     addCommandOpMode("A-side", pp, autos::ppA2CycleRightRegression);
@@ -181,33 +159,31 @@ public class Robot extends OpModeRobot {
     addCommandOpMode("A-side 1 Cycle", pp, autos::ppA1CycleRegression);
     addCommandOpMode("B-side 1 Cycle", pp, autos::ppB1CycleRegression);
     addCommandOpMode("Depot+Outpost", pp, autos::ppDepot);
-    addCommandOpMode(
-        "Depot+Outpost (from center)", pp, autos::ppDepotOutpost);
+    addCommandOpMode("Depot+Outpost (from center)", pp, autos::ppDepotOutpost);
 
-    addCommandOpMode(
-        "RunIntakeOut", "Utility", () -> orchestrator.extendToAngleAndIntake(IntakeConstants.EXTEND_POS));
+    addCommandOpMode("RunIntakeOut", "Utility", commands::extendAndIntake);
 
     String sysId = "Characterization";
     addCommandOpMode(
         "Shooter SysId (Quasistatic Forward)",
         sysId,
-        () -> orchestrator.shooterSysIdQuasistatic(Shooter.SysIdDirection.FORWARD));
+        () -> commands.shooterSysIdQuasistatic(SysIdDirection.FORWARD));
     addCommandOpMode(
         "Shooter SysId (Quasistatic Reverse)",
         sysId,
-        () -> orchestrator.shooterSysIdQuasistatic(Shooter.SysIdDirection.REVERSE));
+        () -> commands.shooterSysIdQuasistatic(SysIdDirection.REVERSE));
     addCommandOpMode(
         "Shooter SysId (Dynamic Forward)",
         sysId,
-        () -> orchestrator.shooterSysIdDynamic(Shooter.SysIdDirection.FORWARD));
+        () -> commands.shooterSysIdDynamic(SysIdDirection.FORWARD));
     addCommandOpMode(
         "Shooter SysId (Dynamic Reverse)",
         sysId,
-        () -> orchestrator.shooterSysIdDynamic(Shooter.SysIdDirection.REVERSE));
+        () -> commands.shooterSysIdDynamic(SysIdDirection.REVERSE));
     addCommandOpMode(
-        "Drive Wheel Radius Characterization", sysId, drive::wheelRadiusCharacterization);
+        "Drive Wheel Radius Characterization", sysId, commands::wheelRadiusCharacterization);
     addCommandOpMode(
-        "Drive Simple FF Characterization", sysId, drive::feedforwardCharacterization);
+        "Drive Simple FF Characterization", sysId, commands::feedforwardCharacterization);
     publishOpModes();
   }
 
@@ -218,7 +194,7 @@ public class Robot extends OpModeRobot {
   private static void startLogger() {
     Logger.recordMetadata("ProjectName", "2027-wpilib");
 
-    switch (Constants.currentMode) {
+    switch (Constants.CURRENT_MODE) {
       case REAL -> {
         Logger.addDataReceiver(new WPILOGWriter(realLogDirectory()));
         Logger.addDataReceiver(new NT4Publisher());
@@ -249,17 +225,16 @@ public class Robot extends OpModeRobot {
     Logger.AdvancedHooks.invokePeriodicBeforeUser();
     long userCodeStart = RobotController.getMonotonicTime();
 
+    TunableConstants.update();
+
     scheduler.run();
 
     if (!RobotState.isEnabled()) {
-      orchestrator.requestIdleStates();
+      commands.requestIdleStates();
     }
 
     drive.applyOutputs();
-    intake.applyOutputs();
-    shooter.applyOutputs();
-    magicCarpet.applyOutputs();
-    indexer.applyOutputs();
+    StateComponent.applyAllOutputs();
 
     Epilogue.update(this);
 

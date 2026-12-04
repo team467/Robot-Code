@@ -1,4 +1,4 @@
-package first.robot.mechanisms.magicCarpet;
+package first.robot.mechanisms.magiccarpet;
 
 public class MagicCarpetIOSim implements MagicCarpetIO {
   private static final double DT = 0.02;
@@ -17,11 +17,11 @@ public class MagicCarpetIOSim implements MagicCarpetIO {
   }
 
   @Override
-  public void applyOutputs(MagicCarpetIOOutputs outputs) {
+  public void applyOutputs(MagicCarpetRequest request) {
     double speed =
-        switch (outputs.mode) {
-          case DUTY_CYCLE -> Math.clamp(outputs.targetSpeed, 0.0, 1.0);
-          case VOLTAGE -> Math.clamp(outputs.targetVolts, -12.0, 12.0) / 12.0;
+        switch (request.mode()) {
+          case DUTY_CYCLE -> Math.clamp(request.targetSpeed(), 0.0, 1.0);
+          case VOLTAGE -> Math.clamp(request.targetVolts(), -12.0, 12.0) / 12.0;
           case STOP -> 0.0;
         };
     appliedVolts = speed * 12.0;

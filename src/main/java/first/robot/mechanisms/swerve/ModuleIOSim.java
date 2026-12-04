@@ -2,6 +2,8 @@ package first.robot.mechanisms.swerve;
 
 import static first.robot.mechanisms.swerve.DriveConstants.*;
 
+import first.robot.Constants;
+import first.robot.util.tunable.TunableWatchdog;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.system.Models;
@@ -9,13 +11,17 @@ import org.wpilib.simulation.DCMotorSim;
 import org.wpilib.system.Timer;
 
 public class ModuleIOSim implements ModuleIO {
+  private static final double DRIVE_MOI = 0.025;
+  private static final double TURN_MOI = 0.004;
+  private static final double MAX_VOLTS = 12.0;
+
   private final DCMotorSim driveSim;
   private final DCMotorSim turnSim;
 
   private boolean driveClosedLoop = false;
   private boolean turnClosedLoop = false;
-  private PIDController driveController = new PIDController(DriveConstants.driveSimP, 0, DriveConstants.driveSimD);
-  private PIDController turnController = new PIDController(DriveConstants.turnSimP, 0, DriveConstants.turnSimD);
+  private final PIDController driveController = new PIDController(DRIVE_SIM_P, 0, DRIVE_SIM_D);
+  private final PIDController turnController = new PIDController(TURN_SIM_P, 0, TURN_SIM_D);
   private double driveFFVolts = 0.0;
   private double driveAppliedVolts = 0.0;
   private double turnAppliedVolts = 0.0;
@@ -23,14 +29,21 @@ public class ModuleIOSim implements ModuleIO {
   public ModuleIOSim() {
     driveSim =
         new DCMotorSim(
-            Models.singleJointedArmFromPhysicalConstants(DriveConstants.driveGearbox, 0.025, DriveConstants.driveMotorReduction),
-            DriveConstants.driveGearbox);
+            Models.singleJointedArmFromPhysicalConstants(
+                DRIVE_GEARBOX, DRIVE_MOI, DRIVE_MOTOR_REDUCTION),
+            DRIVE_GEARBOX);
     turnSim =
         new DCMotorSim(
-            Models.singleJointedArmFromPhysicalConstants(DriveConstants.turnGearbox, 0.004, DriveConstants.turnMotorReduction),
-            DriveConstants.turnGearbox);
+            Models.singleJointedArmFromPhysicalConstants(
+                TURN_GEARBOX, TURN_MOI, TURN_MOTOR_REDUCTION),
+            TURN_GEARBOX);
 
     turnController.enableContinuousInput(-Math.PI, Math.PI);
+
+    TunableWatchdog.watch(
+        "Simulated swerve module",
+        () -> new double[] {DRIVE_SIM_P, DRIVE_SIM_D, TURN_SIM_P, TURN_SIM_D},
+        this::applyGains);
   }
 
   @Override
@@ -46,10 +59,10 @@ public class ModuleIOSim implements ModuleIO {
       turnController.reset();
     }
 
-    driveSim.setInputVoltage(Math.clamp(driveAppliedVolts, -12.0, 12.0));
-    turnSim.setInputVoltage(Math.clamp(turnAppliedVolts, -12.0, 12.0));
-    driveSim.update(0.02);
-    turnSim.update(0.02);
+    driveSim.setInputVoltage(Math.clamp(driveAppliedVolts, -MAX_VOLTS, MAX_VOLTS));
+    turnSim.setInputVoltage(Math.clamp(turnAppliedVolts, -MAX_VOLTS, MAX_VOLTS));
+    driveSim.update(Constants.LOOP_PERIOD_SECONDS);
+    turnSim.update(Constants.LOOP_PERIOD_SECONDS);
 
     inputs.driveConnected = true;
     inputs.drivePositionRad = driveSim.getAngularPosition();
@@ -83,7 +96,7 @@ public class ModuleIOSim implements ModuleIO {
   @Override
   public void setDriveVelocity(double velocityRadPerSec) {
     driveClosedLoop = true;
-    driveFFVolts = DriveConstants.driveSimKs * Math.signum(velocityRadPerSec) + DriveConstants.driveSimKv * velocityRadPerSec;
+    driveFFVolts = DRIVE_SIM_KS * Math.signum(velocityRadPerSec) + DRIVE_SIM_KV * velocityRadPerSec;
     driveController.setSetpoint(velocityRadPerSec);
   }
 
@@ -91,5 +104,10 @@ public class ModuleIOSim implements ModuleIO {
   public void setTurnPosition(Rotation2d rotation) {
     turnClosedLoop = true;
     turnController.setSetpoint(rotation.getRadians());
+  }
+
+  private void applyGains() {
+    driveController.setPID(DRIVE_SIM_P, 0, DRIVE_SIM_D);
+    turnController.setPID(TURN_SIM_P, 0, TURN_SIM_D);
   }
 }

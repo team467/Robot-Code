@@ -1,4 +1,4 @@
-package first.robot.mechanisms.Intake.Rollers;
+package first.robot.mechanisms.intake.rollers;
 
 public class IntakeRollerIOSim implements IntakeRollerIO {
   private static final double DT = 0.02;
@@ -21,8 +21,8 @@ public class IntakeRollerIOSim implements IntakeRollerIO {
   }
 
   @Override
-  public void applyOutputs(IntakeRollerIOOutputs outputs) {
-    appliedVolts = outputs.mode == RollerIOOutputMode.VOLTAGE ? outputs.targetVolts : 0.0;
+  public void applyOutputs(IntakeRollerRequest request) {
+    appliedVolts = request.mode() == RollerIOOutputMode.VOLTAGE ? request.targetVolts() : 0.0;
     double target = appliedVolts / 12.0 * FREE_SPEED;
     velocity += (target - velocity) * (DT / TIME_CONSTANT);
     position += velocity * DT;

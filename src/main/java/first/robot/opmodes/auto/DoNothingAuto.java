@@ -6,6 +6,5 @@ import org.wpilib.opmode.OpMode;
 
 @Autonomous
 public class DoNothingAuto implements OpMode {
-  public DoNothingAuto(Robot robot) {
-  }
+  public DoNothingAuto(Robot robot) {}
 }

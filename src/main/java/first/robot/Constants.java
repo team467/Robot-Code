@@ -3,8 +3,12 @@ package first.robot;
 import org.wpilib.framework.RobotBase;
 
 public final class Constants {
-  public static final Mode simMode = Mode.SIM;
-  public static final Mode currentMode = RobotBase.isReal() ? Mode.REAL : simMode;
+  public static final Mode SIM_MODE = Mode.SIM;
+  public static final Mode CURRENT_MODE = RobotBase.isReal() ? Mode.REAL : SIM_MODE;
+
+  public static final boolean TUNING_MODE = true;
+
+  public static final double LOOP_PERIOD_SECONDS = 0.02;
 
   private static final RobotType robot = RobotType.ROBOT_2026_COMP;
 
