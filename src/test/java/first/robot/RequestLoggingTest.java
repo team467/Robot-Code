@@ -14,6 +14,7 @@ import org.littletonrobotics.junction.LogDataReceiver;
 import org.littletonrobotics.junction.LogTable;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
 
 class RequestLoggingTest {
   private static final String KEY = "RealOutputs/Indexer/Request";
@@ -21,6 +22,8 @@ class RequestLoggingTest {
   @Test
   void unchangedRequestStaysInTheLogAndStillReachesTheIO() throws Exception {
     HAL.initialize();
+    DriverStationSim.setEnabled(true);
+    DriverStationSim.notifyNewData();
     BlockingQueue<LogTable> tables = new LinkedBlockingQueue<>();
     Logger.addDataReceiver(
         new LogDataReceiver() {

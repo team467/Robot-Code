@@ -1,5 +1,8 @@
 package first.robot.mechanisms.shooter;
 
+import static org.wpilib.units.Units.RPM;
+import static org.wpilib.units.Units.Seconds;
+
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import first.robot.Schematic;
 import first.robot.util.tunable.Tunable;
@@ -7,6 +10,8 @@ import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Time;
 
 @Tunable
 public final class ShooterConstants {
@@ -28,7 +33,7 @@ public final class ShooterConstants {
   public static double RPM_CURVE_B = -65.12642;
   public static double RPM_CURVE_C = 1001.70713;
   public static double MAX_SETPOINT_RPM = 1550;
-  public static double CLOSE_HUB_SHOOTER_RPM = 1100;
+  public static AngularVelocity CLOSE_HUB_SHOOTER_RPM = RPM.of(1100);
 
   public static double AIR_TIME_PER_METER = 0.0617;
   public static double AIR_TIME_BASE = 0.872;
@@ -44,7 +49,7 @@ public final class ShooterConstants {
   public static double SETTLED_ACCEL = 20.0;
   public static double SETTLED_TIME = 0.2;
 
-  public static double FEED_SPINUP_TIMEOUT = 1.0;
+  public static Time FEED_SPINUP_TIMEOUT = Seconds.of(1.0);
 
   private ShooterConstants() {}
 }

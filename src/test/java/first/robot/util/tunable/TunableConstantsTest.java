@@ -4,11 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wpilib.units.Units.RPM;
+import static org.wpilib.units.Units.Seconds;
+import static org.wpilib.units.Units.Volts;
 
+import first.robot.mechanisms.shooter.ShooterConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Time;
+import org.wpilib.units.measure.Voltage;
 
 class TunableConstantsTest {
   static final class ExampleConstants {
@@ -42,6 +49,13 @@ class TunableConstantsTest {
     static boolean REVERSED = false;
     static final double FIXED = 5.0;
     static String LABEL = "not a number";
+  }
+
+  @Tunable
+  static final class UnitConstants {
+    static Time TIMEOUT = Seconds.of(2.0);
+    static AngularVelocity SPEED = RPM.of(1100);
+    static final Voltage FIXED = Volts.of(3.0);
   }
 
   static final class OffConstants {
@@ -165,6 +179,27 @@ class TunableConstantsTest {
   }
 
   @Test
+  void measuresAreTunedInTheUnitTheyWereWrittenIn() {
+    TunableConstants.register(true, UnitConstants.class);
+    String timeout = TunableConstants.keyFor(UnitConstants.class, "TIMEOUT");
+    String speed = TunableConstants.keyFor(UnitConstants.class, "SPEED");
+    assertTrue(timeout.startsWith("/Tuning/Unit/TIMEOUT ("), timeout);
+    assertEquals(2.0, nt.getEntry(timeout).getDouble(-1));
+    assertEquals(1100.0, nt.getEntry(speed).getDouble(-1), "shown in RPM, not radians per second");
+    assertFalse(
+        nt.getEntry(TunableConstants.keyFor(UnitConstants.class, "FIXED")).exists(),
+        "final stays fixed");
+
+    editFromDashboard(
+        () -> {
+          nt.getEntry(timeout).setDouble(3.5);
+          nt.getEntry(speed).setDouble(1250);
+        });
+    assertEquals(3.5, UnitConstants.TIMEOUT.in(Seconds), 1e-9);
+    assertEquals(1250.0, UnitConstants.SPEED.in(RPM), 1e-9);
+  }
+
+  @Test
   void theRobotsConstantsClassesAreFoundWithoutBeingListed() {
     TunableConstants.registerAll(true, first.robot.Robot.class);
 
@@ -172,7 +207,7 @@ class TunableConstantsTest {
         new String[] {
           "/Tuning/Indexer/FEEDUP_VOLTS",
           "/Tuning/Intake/PID_P",
-          "/Tuning/Shooter/FEED_SPINUP_TIMEOUT",
+          TunableConstants.keyFor(ShooterConstants.class, "FEED_SPINUP_TIMEOUT"),
           "/Tuning/Drive/HEADING_KP",
           "/Tuning/DriveToPose/DRIVE_KP"
         }) {

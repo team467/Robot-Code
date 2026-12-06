@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.pathplanner.lib.path.PathPlannerPath;
+import first.robot.commands.CommandFactory;
 import first.robot.mechanisms.indexer.Indexer;
 import first.robot.mechanisms.indexer.IndexerIO;
 import first.robot.mechanisms.intake.Intake;
@@ -36,7 +37,7 @@ import org.wpilib.simulation.SimHooks;
 class DriveRequestTest {
   private static Scheduler scheduler;
   private static Drive drive;
-  private static RobotCommands commands;
+  private static CommandFactory commands;
 
   @BeforeAll
   static void setUp() {
@@ -53,13 +54,13 @@ class DriveRequestTest {
             new ModuleIOSim(),
             new ModuleIOSim());
     commands =
-        new RobotCommands(
+        new CommandFactory(
             drive,
             new MagicCarpet(new MagicCarpetIO() {}),
             new Shooter(new ShooterIOSim()),
             new Indexer(new IndexerIO() {}),
             new Intake(new IntakeExtendIOSim(), new IntakeRollerIO() {}));
-    drive.setDefaultCommand(commands.driveIdle());
+    drive.setDefaultCommand(commands.drive.idle());
   }
 
   @AfterAll
@@ -129,6 +130,25 @@ class DriveRequestTest {
   }
 
   @Test
+  void arrivedFlagClearsWhenTheTargetChanges() {
+    Pose2d first = new Pose2d(0.5, 0.0, Rotation2d.ZERO);
+    Pose2d second = new Pose2d(1.5, 0.0, Rotation2d.ZERO);
+    runToCompletion(commands.drive.driveToPose(() -> first), 400);
+    for (int i = 0; i < 100 && !drive.isAligned(); i++) {
+      drive.alignTo(first);
+      SimHooks.stepTiming(Constants.LOOP_PERIOD_SECONDS);
+      drive.applyOutputs();
+    }
+    assertTrue(drive.isAligned());
+
+    drive.alignTo(second);
+    assertFalse(drive.isAligned(), "not aligned to a target it has not reached");
+    drive.alignTo(second);
+    drive.applyOutputs();
+    assertFalse(drive.isAligned());
+  }
+
+  @Test
   void mostRecentRequestWins() {
     drive.drive(new ChassisVelocities(1.0, 0.0, 0.0));
     drive.alignTo(new Pose2d(1.0, 0.0, Rotation2d.ZERO));
@@ -140,7 +160,7 @@ class DriveRequestTest {
   @Test
   void alignDrivesToThePoseAndFinishes() {
     Pose2d target = new Pose2d(1.5, 1.0, Rotation2d.CCW_PI_2);
-    Command align = commands.driveToPose(() -> target);
+    Command align = commands.drive.driveToPose(() -> target);
     scheduler.schedule(align);
     loop();
     assertEquals(Drive.DriveMode.ALIGN, drive.getMode());
@@ -152,10 +172,10 @@ class DriveRequestTest {
 
   @Test
   void secondAlignStartsItsProfileAgain() {
-    runToCompletion(commands.driveToPose(() -> new Pose2d(1.0, 0.0, Rotation2d.ZERO)), 500);
+    runToCompletion(commands.drive.driveToPose(() -> new Pose2d(1.0, 0.0, Rotation2d.ZERO)), 500);
 
     Pose2d second = new Pose2d(-1.0, 0.5, Rotation2d.ZERO);
-    Command align = commands.driveToPose(() -> second);
+    Command align = commands.drive.driveToPose(() -> second);
     scheduler.schedule(align);
     loop(2);
     assertTrue(speed() < 0.5, "the second align accelerates from rest, speed was " + speed());
@@ -246,7 +266,7 @@ class DriveRequestTest {
     Pose2d end = path.getPathPoses().get(path.getPathPoses().size() - 1);
     drive.setPose(start);
 
-    Command follow = commands.followPath("A-Cycle1");
+    Command follow = commands.drive.followPath("A-Cycle1");
     scheduler.schedule(follow);
     loop();
     assertEquals(Drive.DriveMode.FOLLOW, drive.getMode());

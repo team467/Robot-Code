@@ -46,7 +46,7 @@ public final class NewAuto {
       switch (step) {
         case 1 -> {
           String path = choosePath();
-          drive("follow " + path, "commands.followPath(\"" + path + "\")", 15);
+          drive("follow " + path, "commands.drive.followPath(\"" + path + "\")", 15);
         }
         case 2 -> drivePose();
         case 3 -> drive("drive to the hub", "commands.driveToHub()", 3);
@@ -135,7 +135,7 @@ public final class NewAuto {
     if (intake) {
       add(
           description + ", intaking",
-          "auto.runWhile(" + command + ", " + timeout + ", commands.extendAndIntake());");
+          "auto.runWhile(" + command + ", " + timeout + ", commands.intake.extendAndIntake());");
     } else {
       add(description, "auto.run(" + command + ", " + timeout + ");");
     }
@@ -157,11 +157,11 @@ public final class NewAuto {
             "shooter, at the speed for the hub distance",
             "shooter, at a fixed RPM");
     switch (choice) {
-      case 1 -> add("start the intake", "auto.start(commands.extendAndIntake());");
+      case 1 -> add("start the intake", "auto.start(commands.intake.extendAndIntake());");
       case 2 -> add("spin up for the hub", "auto.start(spinUpForHub());");
       default -> {
         double rpm = askNumber("RPM", 1200);
-        add("spin up to " + rpm + " RPM", "auto.start(commands.spinUpShooter(" + rpm + "));");
+        add("spin up to " + rpm + " RPM", "auto.start(commands.shooter.spinUp(" + rpm + "));");
       }
     }
   }
@@ -169,7 +169,7 @@ public final class NewAuto {
   private void stop() {
     int choice = choose("Stop what", "intake rollers", "shooter and indexer");
     if (choice == 1) {
-      add("stop the intake rollers", "auto.run(commands.stopRollers(), 0.05);");
+      add("stop the intake rollers", "auto.run(commands.intake.stopRollers(), 0.05);");
     } else {
       add("stop shooting", "auto.run(commands.stopShootingAuto(), 0.1);");
     }

@@ -32,6 +32,11 @@ public class IntakeExtend
   }
 
   @Override
+  protected IntakeExtendRequest disabledRequest(IntakeExtendRequest current) {
+    return current.mode() == ExtendIOOutputMode.VOLTAGE ? IntakeExtendRequest.STOP : current;
+  }
+
+  @Override
   public boolean atRequestedState() {
     return switch (requestedState().mode()) {
       case POSITION -> atPosition(requestedState().targetPosition());

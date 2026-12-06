@@ -16,6 +16,8 @@ import java.util.jar.JarFile;
 import java.util.stream.Stream;
 import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
+import org.wpilib.units.Measure;
+import org.wpilib.units.Unit;
 
 public final class TunableConstants {
   private static final String ROOT = "/Tuning";
@@ -111,6 +113,36 @@ public final class TunableConstants {
         return false;
       }
       field.setBoolean(null, value);
+      applied = value;
+      return true;
+    }
+  }
+
+  private static final class MeasureEntry extends Entry {
+    private final LoggedNetworkNumber input;
+    private final Unit unit;
+    private double applied;
+
+    MeasureEntry(Field field, String key) throws IllegalAccessException {
+      super(field, key);
+      Measure<?> coded = (Measure<?>) field.get(null);
+      unit = coded.unit();
+      applied = coded.magnitude();
+      input = new LoggedNetworkNumber(key, applied);
+    }
+
+    @Override
+    void poll() {
+      input.periodic();
+    }
+
+    @Override
+    boolean apply() throws IllegalAccessException {
+      double value = input.get();
+      if (value == applied) {
+        return false;
+      }
+      field.set(null, unit.of(value));
       applied = value;
       return true;
     }
@@ -220,7 +252,22 @@ public final class TunableConstants {
     if (group.endsWith(CONSTANTS_SUFFIX) && group.length() > CONSTANTS_SUFFIX.length()) {
       group = group.substring(0, group.length() - CONSTANTS_SUFFIX.length());
     }
-    return ROOT + "/" + group + "/" + fieldName;
+    return ROOT + "/" + group + "/" + fieldName + unitSuffix(constantsClass, fieldName);
+  }
+
+  private static String unitSuffix(Class<?> constantsClass, String fieldName) {
+    try {
+      Field field = constantsClass.getDeclaredField(fieldName);
+      if (!Measure.class.isAssignableFrom(field.getType())
+          || !Modifier.isStatic(field.getModifiers())) {
+        return "";
+      }
+      field.setAccessible(true);
+      Measure<?> coded = (Measure<?>) field.get(null);
+      return coded == null ? "" : " (" + coded.unit().name() + ")";
+    } catch (NoSuchFieldException | IllegalAccessException e) {
+      return "";
+    }
   }
 
   public static void pollForTesting() {
@@ -233,12 +280,17 @@ public final class TunableConstants {
     return Modifier.isStatic(modifiers)
         && !Modifier.isFinal(modifiers)
         && !field.isSynthetic()
-        && (type == double.class || type == int.class || type == boolean.class);
+        && (type == double.class
+            || type == int.class
+            || type == boolean.class
+            || Measure.class.isAssignableFrom(type));
   }
 
   private static Entry createEntry(Class<?> constantsClass, Field field, String keyOverride) {
-    String name = keyOverride.isEmpty() ? field.getName() : keyOverride;
-    String key = keyFor(constantsClass, name);
+    String key =
+        keyOverride.isEmpty()
+            ? keyFor(constantsClass, field.getName())
+            : keyFor(constantsClass, keyOverride) + unitSuffix(constantsClass, field.getName());
     String description = constantsClass.getSimpleName() + "." + field.getName();
 
     int modifiers = field.getModifiers();
@@ -262,10 +314,20 @@ public final class TunableConstants {
       if (type == boolean.class) {
         return new BooleanEntry(field, key);
       }
+      if (Measure.class.isAssignableFrom(type)) {
+        if (field.get(null) == null) {
+          throw new IllegalStateException(
+              "@Tunable " + description + " needs a starting value, which also sets its unit");
+        }
+        return new MeasureEntry(field, key);
+      }
     } catch (IllegalAccessException e) {
       throw new IllegalStateException("Cannot read @Tunable " + description, e);
     }
     throw new IllegalStateException(
-        "@Tunable " + description + " must be a double, int or boolean, not " + field.getType());
+        "@Tunable "
+            + description
+            + " must be a double, int, boolean or a unit measure, not "
+            + field.getType());
   }
 }

@@ -12,6 +12,7 @@ import com.pathplanner.lib.trajectory.PathPlannerTrajectory;
 import com.pathplanner.lib.trajectory.PathPlannerTrajectoryState;
 import com.pathplanner.lib.util.PathPlannerLogging;
 import first.robot.Constants;
+import first.robot.mechanisms.framework.Ownership;
 import first.robot.mechanisms.framework.RequestedState;
 import first.robot.util.tunable.TunableWatchdog;
 import java.util.concurrent.locks.Lock;
@@ -240,12 +241,20 @@ public class Drive implements Mechanism, RequestedState {
   }
 
   private void write(StateRequest request) {
+    Ownership.check(this);
     boolean newPath = request.mode() == DriveMode.FOLLOW;
     if (newPath || request.mode() != requestedState.mode()) {
       controllerNeedsReset = true;
       aligned = false;
       aimed = false;
       pathFinished = false;
+    }
+    if (request.mode() == DriveMode.ALIGN
+        && !request.desiredPose().equals(requestedState.desiredPose())) {
+      aligned = false;
+    }
+    if (request.mode() == DriveMode.AIM && !request.heading().equals(requestedState.heading())) {
+      aimed = false;
     }
     requestedState = request;
   }

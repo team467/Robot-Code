@@ -55,6 +55,7 @@ public final class NewSubsystem {
     files.put(
         name + (talon ? "IOTalonFX.java" : "IOSparkMax.java"), talon ? talonFx() : sparkMax());
     files.put(name + "Constants.java", constants());
+    files.put(name + "Commands.java", fill(commandsFile()));
     files.forEach((file, content) -> SourceEdit.write(folder.resolve(file), content));
     System.out.println("Created " + folder + ":");
     files.keySet().forEach(file -> System.out.println("  " + file));
@@ -63,16 +64,19 @@ public final class NewSubsystem {
     if (wiring.ok()) {
       wiring.save();
       System.out.println(
-          "\nWired " + name + " into Schematic, Robot, RobotCommands and the tests.");
+          "\nWired " + name + " into Schematic, Robot, CommandFactory and the tests.");
     } else {
       System.out.println("\nThe new files are ready, but the wiring was NOT added, because:");
       wiring.problems().forEach(problem -> System.out.println("  " + problem));
-      System.out.println("Add it by hand, following README.md, \"Adding a mechanism\".");
+      System.out.println("Add it by hand, using the indexer as the example to copy.");
     }
     System.out.println("\nNext:");
     System.out.println("  1. Set the CAN ID:  Robot: CAN IDs - change  (device " + constant + ")");
     System.out.println("  2. Check the motor settings in " + name + "Constants.java");
-    System.out.println("  3. Bind run" + name + "() to a button in TeleopBindings.java");
+    System.out.println(
+        "  3. Bind commands."
+            + SourceEdit.lowerFirst(name)
+            + ".run() to a button in TeleopBindings.java");
   }
 
   private String fill(String template) {
@@ -458,25 +462,26 @@ public final class NewSubsystem {
         fill("        {name} = new {Name}(new {Name}IOSim());\n        vision ="),
         fill("        {name} = new {Name}(new {Name}IO() {});\n        vision ="));
     edit.replaceEach(
-        robot, "new RobotCommands\\(([^;]*?)\\);", 1, fill("new RobotCommands($1, {name});"));
+        robot, "new CommandFactory\\(([^;]*?)\\);", 1, fill("new CommandFactory($1, {name});"));
     edit.insertBefore(
         robot,
         "\n    registerCommandOpModes();",
-        fill("    {name}.setDefaultCommand(commands.{name}Idle());\n"));
+        fill("    {name}.setDefaultCommand(commands.{name}.idle());\n"));
 
-    Path commands = SourceEdit.ROBOT_SOURCES.resolve("RobotCommands.java");
+    Path commands = SourceEdit.ROBOT_SOURCES.resolve("commands/CommandFactory.java");
     edit.addImport(commands, mechanismClass);
+    edit.addImport(commands, mechanismClass + "Commands");
     edit.insertBefore(
         commands,
-        "  private final ShotTargeting targeting;",
-        fill("  private final {Name} {name};\n"));
+        "\n  private final Drive driveMechanism;",
+        fill("  public final {Name}Commands {name};\n"));
     edit.replaceEach(
         commands,
-        "public RobotCommands\\(([^)]*)\\) \\{",
+        "public CommandFactory\\(([^)]*)\\) \\{",
         1,
-        fill("public RobotCommands($1, {Name} {name}) {\n    this.{name} = {name};"));
-    edit.insertAfter(commands, "public void requestIdleStates() {\n", fill("    {name}.stop();\n"));
-    edit.appendToClass(commands, fill(commandMethods()));
+        fill(
+            "public CommandFactory($1, {Name} {name}) {\n"
+                + "    this.{name} = new {Name}Commands({name});"));
 
     for (String test : new String[] {"RequestedStateTest.java", "DriveRequestTest.java"}) {
       Path file = SourceEdit.TEST_SOURCES.resolve(test);
@@ -485,18 +490,30 @@ public final class NewSubsystem {
         edit.addImport(file, mechanismClass + "IO");
         edit.replaceEach(
             file,
-            "new RobotCommands\\(([^;]*?)\\);",
+            "new CommandFactory\\(([^;]*?)\\);",
             1,
-            fill("new RobotCommands($1, new {Name}(new {Name}IO() {}));"));
+            fill("new CommandFactory($1, new {Name}(new {Name}IO() {}));"));
       }
     }
     return edit;
   }
 
-  private static String commandMethods() {
+  private static String commandsFile() {
     return """
+        package first.robot.mechanisms.{pkg};
 
-          public Command {name}Idle() {
+        import static first.robot.commands.CommandHelpers.hold;
+
+        import org.wpilib.command3.Command;
+
+        public class {Name}Commands {
+          private final {Name} {name};
+
+          public {Name}Commands({Name} {name}) {
+            this.{name} = {name};
+          }
+
+          public Command idle() {
             return {name}
                 .run(
                     coroutine -> {
@@ -507,13 +524,14 @@ public final class NewSubsystem {
                 .named("{Name}.Idle");
           }
 
-          public Command run{Name}() {
-            return {name}.run(coroutine -> repeat(coroutine, {name}::run)).named("{Name}.Run");
+          public Command run() {
+            return hold({name}, "{Name}.Run", {name}::run);
           }
 
-          public Command reverse{Name}() {
-            return {name}.run(coroutine -> repeat(coroutine, {name}::reverse)).named("{Name}.Reverse");
+          public Command reverse() {
+            return hold({name}, "{Name}.Reverse", {name}::reverse);
           }
+        }
         """;
   }
 }

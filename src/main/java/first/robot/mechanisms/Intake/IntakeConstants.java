@@ -1,6 +1,9 @@
 package first.robot.mechanisms.intake;
 
+import static org.wpilib.units.Units.Seconds;
+
 import first.robot.util.tunable.Tunable;
+import org.wpilib.units.measure.Time;
 
 @Tunable
 public final class IntakeConstants {
@@ -18,8 +21,8 @@ public final class IntakeConstants {
   public static double SLOW_VOLTS = 2.1;
   public static double MANUAL_EXTEND_VOLTS = 4;
 
-  public static double SLOW_COLLAPSE_TIMEOUT = 6.0;
-  public static double SHAKE_SWING_TIMEOUT = 1.0;
+  public static Time SLOW_COLLAPSE_TIMEOUT = Seconds.of(6.0);
+  public static Time SHAKE_SWING_TIMEOUT = Seconds.of(1.0);
 
   public static double PID_P = 0.046;
   public static double PID_I = 0.000004;

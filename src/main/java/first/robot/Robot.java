@@ -1,6 +1,6 @@
 package first.robot;
 
-import first.robot.RobotCommands.SysIdDirection;
+import first.robot.commands.CommandFactory;
 import first.robot.commands.auto.Autos;
 import first.robot.mechanisms.framework.StateComponent;
 import first.robot.mechanisms.indexer.Indexer;
@@ -46,7 +46,6 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
-import org.wpilib.driverstation.RobotState;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.NotLogged;
@@ -64,7 +63,7 @@ public class Robot extends OpModeRobot {
   @NotLogged public final Indexer indexer;
   @NotLogged public final CommandGamepad driverController = new CommandGamepad(0);
   @NotLogged public final CommandGamepad operatorController = new CommandGamepad(1);
-  @NotLogged public final RobotCommands commands;
+  @NotLogged public final CommandFactory commands;
 
   private final Scheduler scheduler = Scheduler.getDefault();
 
@@ -128,13 +127,13 @@ public class Robot extends OpModeRobot {
       }
     }
 
-    commands = new RobotCommands(drive, magicCarpet, shooter, indexer, intake);
+    commands = new CommandFactory(drive, magicCarpet, shooter, indexer, intake);
 
-    drive.setDefaultCommand(commands.driveIdle());
-    shooter.setDefaultCommand(commands.shooterIdle());
-    intake.setDefaultCommand(commands.intakeIdle());
-    indexer.setDefaultCommand(commands.indexerIdle());
-    magicCarpet.setDefaultCommand(commands.runMagicCarpetWhile(indexer::isRunning));
+    drive.setDefaultCommand(commands.drive.idle());
+    shooter.setDefaultCommand(commands.shooter.idle());
+    intake.setDefaultCommand(commands.intake.idle());
+    indexer.setDefaultCommand(commands.indexer.idle());
+    magicCarpet.setDefaultCommand(commands.magicCarpet.runWhile(indexer::isRunning));
 
     registerCommandOpModes();
 
@@ -161,29 +160,17 @@ public class Robot extends OpModeRobot {
     addCommandOpMode("Depot+Outpost", pp, autos::ppDepot);
     addCommandOpMode("Depot+Outpost (from center)", pp, autos::ppDepotOutpost);
 
-    addCommandOpMode("RunIntakeOut", "Utility", commands::extendAndIntake);
+    addCommandOpMode("RunIntakeOut", "Utility", commands.intake::extendAndIntake);
 
-    String sysId = "Characterization";
+    String characterization = "Characterization";
     addCommandOpMode(
-        "Shooter SysId (Quasistatic Forward)",
-        sysId,
-        () -> commands.shooterSysIdQuasistatic(SysIdDirection.FORWARD));
+        "Drive Wheel Radius Characterization",
+        characterization,
+        commands.drive::wheelRadiusCharacterization);
     addCommandOpMode(
-        "Shooter SysId (Quasistatic Reverse)",
-        sysId,
-        () -> commands.shooterSysIdQuasistatic(SysIdDirection.REVERSE));
-    addCommandOpMode(
-        "Shooter SysId (Dynamic Forward)",
-        sysId,
-        () -> commands.shooterSysIdDynamic(SysIdDirection.FORWARD));
-    addCommandOpMode(
-        "Shooter SysId (Dynamic Reverse)",
-        sysId,
-        () -> commands.shooterSysIdDynamic(SysIdDirection.REVERSE));
-    addCommandOpMode(
-        "Drive Wheel Radius Characterization", sysId, commands::wheelRadiusCharacterization);
-    addCommandOpMode(
-        "Drive Simple FF Characterization", sysId, commands::feedforwardCharacterization);
+        "Drive Simple FF Characterization",
+        characterization,
+        commands.drive::feedforwardCharacterization);
     publishOpModes();
   }
 
@@ -228,10 +215,6 @@ public class Robot extends OpModeRobot {
     TunableConstants.update();
 
     scheduler.run();
-
-    if (!RobotState.isEnabled()) {
-      commands.requestIdleStates();
-    }
 
     drive.applyOutputs();
     StateComponent.applyAllOutputs();

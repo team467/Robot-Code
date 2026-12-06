@@ -1,7 +1,7 @@
 package first.robot.opmodes.teleop;
 
 import first.robot.Robot;
-import first.robot.RobotCommands;
+import first.robot.commands.CommandFactory;
 import first.robot.constants.FieldConstants;
 import first.robot.mechanisms.intake.IntakeConstants;
 import first.robot.mechanisms.shooter.ShooterConstants;
@@ -22,69 +22,69 @@ final class TeleopBindings {
   static void bindCommon(Robot robot) {
     CommandGamepad driver = robot.driverController;
     CommandGamepad operator = robot.operatorController;
-    RobotCommands commands = robot.commands;
+    CommandFactory commands = robot.commands;
 
-    robot.drive.setDefaultCommand(commands.driverControl(driver));
+    robot.drive.setDefaultCommand(commands.drive.driverControl(driver));
 
     Trigger intaking = new Trigger(robot.intake::isIntaking);
     intaking.onTrue(rumble(driver, INTAKING_RUMBLE));
     intaking.onFalse(rumble(driver, 0.0));
 
-    driver.start().onTrue(commands.resetHeading());
+    driver.start().onTrue(commands.drive.resetHeading());
     new Trigger(() -> pov(driver) != POVDirection.CENTER)
-        .whileTrue(commands.driveWithDpad(() -> pov(driver)));
+        .whileTrue(commands.drive.driveWithDpad(() -> pov(driver)));
     driver.faceLeft().toggleOnTrue(commands.zoneBasedAim());
-    driver.faceUp().toggleOnTrue(commands.collapseAndIntake());
+    driver.faceUp().toggleOnTrue(commands.intake.collapseAndIntake());
 
     driver.rightTrigger(TRIGGER_THRESHOLD).whileTrue(commands.shoot());
-    driver.leftTrigger(INTAKE_TRIGGER_THRESHOLD).toggleOnTrue(commands.runRollers());
+    driver.leftTrigger(INTAKE_TRIGGER_THRESHOLD).toggleOnTrue(commands.intake.runRollers());
 
     driver
         .rightStick()
         .whileTrue(
-            commands.aimAssist(
+            commands.drive.aimAssist(
                 driver, () -> FieldConstants.targetHub().orElseGet(robot.drive::getPose)));
 
     operator
         .leftTrigger(TRIGGER_THRESHOLD)
-        .toggleOnTrue(commands.spinUpShooterDistance(commands.hubDistance()));
+        .toggleOnTrue(commands.shooter.spinUpForDistance(commands.hubDistance()));
     Trigger operatorShoot = operator.rightTrigger(TRIGGER_THRESHOLD);
     operatorShoot.and(operator.dpadUp().negate()).toggleOnTrue(commands.zoneBasedShooter());
-    operatorShoot.and(operator.dpadUp()).toggleOnTrue(commands.spinUpShooterHub());
-    operator.faceUp().whileTrue(commands.reverseIndexer());
-    operator.faceLeft().whileTrue(commands.outtakeRollers());
-    operator.dpadRight().whileTrue(commands.setShooterVoltage(() -> ShooterConstants.KS + 1));
+    operatorShoot.and(operator.dpadUp()).toggleOnTrue(commands.shooter.spinUpHub());
+    operator.faceUp().whileTrue(commands.indexer.reverse());
+    operator.faceLeft().whileTrue(commands.intake.outtakeRollers());
+    operator.dpadRight().whileTrue(commands.shooter.setVoltage(() -> ShooterConstants.KS + 1));
   }
 
   static void bindAutoMode(Robot robot) {
     CommandGamepad driver = robot.driverController;
-    RobotCommands commands = robot.commands;
+    CommandFactory commands = robot.commands;
 
     Trigger raiseIntake = driver.leftBumper().and(robot.intake::isDeployed);
     Trigger lowerIntake = driver.leftBumper().and(() -> !robot.intake.isDeployed());
-    raiseIntake.and(() -> !robot.shooter.isAtSetpoint()).toggleOnTrue(commands.stow());
+    raiseIntake.and(() -> !robot.shooter.isAtSetpoint()).toggleOnTrue(commands.intake.stow());
     raiseIntake
         .and(robot.shooter::isAtSetpoint)
-        .toggleOnTrue(commands.slowlyBringInIntakeWithoutRollers());
-    lowerIntake.toggleOnTrue(commands.extendIntake());
+        .toggleOnTrue(commands.intake.slowlyBringInWithoutRollers());
+    lowerIntake.toggleOnTrue(commands.intake.extend());
 
     driver.rightBumper().toggleOnTrue(commands.driveToHub());
   }
 
   static void bindManualMode(Robot robot) {
     CommandGamepad driver = robot.driverController;
-    RobotCommands commands = robot.commands;
+    CommandFactory commands = robot.commands;
 
     driver
         .leftBumper()
-        .whileTrue(commands.runIntakeExtendVolts(() -> -IntakeConstants.MANUAL_EXTEND_VOLTS));
-    driver.leftBumper().onFalse(commands.stopExtend());
+        .whileTrue(commands.intake.runExtendVolts(() -> -IntakeConstants.MANUAL_EXTEND_VOLTS));
+    driver.leftBumper().onFalse(commands.intake.stopExtend());
     driver
         .rightBumper()
-        .whileTrue(commands.runIntakeExtendVolts(() -> IntakeConstants.MANUAL_EXTEND_VOLTS));
-    driver.rightBumper().onFalse(commands.stopExtend());
+        .whileTrue(commands.intake.runExtendVolts(() -> IntakeConstants.MANUAL_EXTEND_VOLTS));
+    driver.rightBumper().onFalse(commands.intake.stopExtend());
 
-    driver.faceDown().onTrue(commands.resetExtendPosition());
+    driver.faceDown().onTrue(commands.intake.resetExtendPosition());
   }
 
   private static POVDirection pov(CommandGamepad controller) {

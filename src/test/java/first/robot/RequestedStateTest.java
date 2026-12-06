@@ -1,9 +1,13 @@
 package first.robot;
 
+import static first.robot.commands.CommandHelpers.repeat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wpilib.units.Units.Seconds;
 
+import first.robot.commands.CommandFactory;
+import first.robot.mechanisms.framework.Ownership;
 import first.robot.mechanisms.framework.StateComponent;
 import first.robot.mechanisms.indexer.Indexer;
 import first.robot.mechanisms.indexer.IndexerConstants;
@@ -112,7 +116,7 @@ class RequestedStateTest {
   private static Intake intake;
   private static Shooter shooter;
   private static MagicCarpet magicCarpet;
-  private static RobotCommands commands;
+  private static CommandFactory commands;
 
   @BeforeAll
   static void setUp() {
@@ -131,12 +135,12 @@ class RequestedStateTest {
     intake = new Intake(extendIO, rollerIO);
     shooter = new Shooter(shooterIO);
     magicCarpet = new MagicCarpet(magicCarpetIO);
-    commands = new RobotCommands(drive, magicCarpet, shooter, indexer, intake);
+    commands = new CommandFactory(drive, magicCarpet, shooter, indexer, intake);
 
-    shooter.setDefaultCommand(commands.shooterIdle());
-    intake.setDefaultCommand(commands.intakeIdle());
-    indexer.setDefaultCommand(commands.indexerIdle());
-    magicCarpet.setDefaultCommand(commands.runMagicCarpetWhile(() -> false));
+    shooter.setDefaultCommand(commands.shooter.idle());
+    intake.setDefaultCommand(commands.intake.idle());
+    indexer.setDefaultCommand(commands.indexer.idle());
+    magicCarpet.setDefaultCommand(commands.magicCarpet.runWhile(() -> false));
   }
 
   @BeforeEach
@@ -162,9 +166,6 @@ class RequestedStateTest {
     TunableConstants.pollForTesting();
     TunableConstants.update();
     scheduler.run();
-    if (!RobotState.isEnabled()) {
-      commands.requestIdleStates();
-    }
     StateComponent.applyAllOutputs();
   }
 
@@ -178,7 +179,7 @@ class RequestedStateTest {
   void requestIsExecutedInTheSameLoop() {
     assertEquals(IndexerIOOutputMode.STOP, indexerIO.mode);
 
-    Command run = commands.runIndexer();
+    Command run = commands.indexer.run();
     scheduler.schedule(run);
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
@@ -191,9 +192,9 @@ class RequestedStateTest {
 
   @Test
   void mostRecentRequestWins() {
-    scheduler.schedule(commands.runIndexer());
+    scheduler.schedule(commands.indexer.run());
     loop();
-    scheduler.schedule(commands.reverseIndexer());
+    scheduler.schedule(commands.indexer.reverse());
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
     assertEquals(-IndexerConstants.FEEDUP_VOLTS, indexerIO.volts);
@@ -206,7 +207,7 @@ class RequestedStateTest {
 
   @Test
   void shooterVelocityRequestReachesTheIO() {
-    Command spinUp = commands.spinUpShooter(1000);
+    Command spinUp = commands.shooter.spinUp(1000);
     scheduler.schedule(spinUp);
     loop();
     assertEquals(ShooterIOOutputMode.VELOCITY, shooterIO.mode);
@@ -230,7 +231,7 @@ class RequestedStateTest {
     assertTrue(indexer.atRequestedState());
     assertTrue(magicCarpet.atRequestedState());
 
-    Command spinUp = commands.spinUpShooter(1000);
+    Command spinUp = commands.shooter.spinUp(1000);
     scheduler.schedule(spinUp);
     scheduler.run();
     assertFalse(shooter.atRequestedState(), "not there in the loop the request was made");
@@ -259,7 +260,7 @@ class RequestedStateTest {
     assertTrue(scheduler.isRunning(shoot), "keeps waiting while the shooter is stopped");
     assertEquals(IndexerIOOutputMode.STOP, indexerIO.mode);
 
-    scheduler.schedule(commands.spinUpShooter(1000));
+    scheduler.schedule(commands.shooter.spinUp(1000));
     loop();
     assertEquals(
         IndexerIOOutputMode.STOP, indexerIO.mode, "no feeding before the shooter is ready");
@@ -274,7 +275,7 @@ class RequestedStateTest {
 
   @Test
   void slowCollapseGivesUpWhenTheArmNeverArrives() {
-    scheduler.schedule(commands.extendAndIntake());
+    scheduler.schedule(commands.intake.extendAndIntake());
     for (int i = 0; i < 2000 && !intake.isDeployed(); i++) {
       loop();
     }
@@ -283,9 +284,9 @@ class RequestedStateTest {
     extendIO.stuck = true;
     SimHooks.pauseTiming();
     try {
-      Command bringIn = commands.slowlyBringInIntake();
+      Command bringIn = commands.intake.slowlyBringIn();
       scheduler.schedule(bringIn);
-      int timeoutLoops = (int) (IntakeConstants.SLOW_COLLAPSE_TIMEOUT / 0.02);
+      int timeoutLoops = (int) (IntakeConstants.SLOW_COLLAPSE_TIMEOUT.in(Seconds) / 0.02);
       for (int i = 0; i < timeoutLoops - 10; i++) {
         loop();
         SimHooks.stepTiming(0.02);
@@ -307,11 +308,11 @@ class RequestedStateTest {
 
   @Test
   void shakeSwingsBackWhenTheArmNeverArrives() {
-    double collapseTimeout = IntakeConstants.SLOW_COLLAPSE_TIMEOUT;
+    double collapseTimeout = IntakeConstants.SLOW_COLLAPSE_TIMEOUT.in(Seconds);
     setFromDashboard(IntakeConstants.class, "SLOW_COLLAPSE_TIMEOUT", 600);
     SimHooks.pauseTiming();
     try {
-      scheduler.schedule(commands.slowlyBringInThenShake());
+      scheduler.schedule(commands.intake.slowlyBringInThenShake());
       loop();
       assertEquals(ExtendIOOutputMode.VOLTAGE, extendIO.mode);
       for (int i = 0; i < 5000 && extendIO.mode != ExtendIOOutputMode.POSITION; i++) {
@@ -331,7 +332,7 @@ class RequestedStateTest {
       loop();
       assertEquals(firstTarget, extendIO.position, "still on the first swing");
 
-      int swingLoops = (int) (IntakeConstants.SHAKE_SWING_TIMEOUT / 0.02);
+      int swingLoops = (int) (IntakeConstants.SHAKE_SWING_TIMEOUT.in(Seconds) / 0.02);
       for (int i = 0; i < swingLoops; i++) {
         loop();
         SimHooks.stepTiming(0.02);
@@ -362,9 +363,9 @@ class RequestedStateTest {
 
   @Test
   void rawShooterVoltageClearsTheSetpoint() {
-    scheduler.schedule(commands.spinUpShooter(1000));
+    scheduler.schedule(commands.shooter.spinUp(1000));
     loop();
-    scheduler.schedule(commands.setShooterVoltage(() -> 2.0));
+    scheduler.schedule(commands.shooter.setVoltage(() -> 2.0));
     loop();
     assertEquals(ShooterIOOutputMode.VOLTAGE, shooterIO.mode);
     assertEquals(2.0, shooterIO.volts);
@@ -374,7 +375,7 @@ class RequestedStateTest {
 
   @Test
   void rawVoltageOnTheArmStopsWhenTheCommandEnds() {
-    Command command = commands.runIntakeExtendVolts(() -> 4);
+    Command command = commands.intake.runExtendVolts(() -> 4);
     scheduler.schedule(command);
     loop();
     assertEquals(ExtendIOOutputMode.VOLTAGE, extendIO.mode);
@@ -387,9 +388,9 @@ class RequestedStateTest {
 
   @Test
   void disablingRequestsIdleStates() {
-    scheduler.schedule(commands.runIndexer());
-    scheduler.schedule(commands.extendAndIntake());
-    scheduler.schedule(commands.spinUpShooter(1000));
+    scheduler.schedule(commands.indexer.run());
+    scheduler.schedule(commands.intake.extendAndIntake());
+    scheduler.schedule(commands.shooter.spinUp(1000));
     loop();
     assertEquals(IndexerIOOutputMode.VOLTAGE, indexerIO.mode);
     assertEquals(RollerIOOutputMode.VOLTAGE, rollerIO.mode);
@@ -409,9 +410,26 @@ class RequestedStateTest {
   }
 
   @Test
+  void requestWithoutRequiringTheMechanismWarnsOnce() {
+    int before = Ownership.warnings().size();
+    scheduler.schedule(commands.indexer.run());
+    loop(3);
+    assertEquals(before, Ownership.warnings().size(), "the owner is not flagged");
+
+    scheduler.cancelAll();
+    scheduler.schedule(
+        Command.noRequirements(coroutine -> repeat(coroutine, indexer::feed))
+            .named("Test.Unowned"));
+    loop(3);
+    assertEquals(before + 1, Ownership.warnings().size(), "warned once, not every loop");
+    assertTrue(Ownership.warnings().get(before).contains("Test.Unowned"));
+    assertTrue(Ownership.warnings().get(before).contains("Indexer"));
+  }
+
+  @Test
   void magicCarpetFollowsItsCondition() {
     boolean[] shouldRun = {false};
-    scheduler.schedule(commands.runMagicCarpetWhile(() -> shouldRun[0]));
+    scheduler.schedule(commands.magicCarpet.runWhile(() -> shouldRun[0]));
     loop();
     assertEquals(MagicCarpetIOOutputMode.STOP, magicCarpetIO.mode);
     shouldRun[0] = true;
@@ -422,7 +440,7 @@ class RequestedStateTest {
   @Test
   void dashboardChangeReachesARunningCommand() {
     double original = IndexerConstants.FEEDUP_VOLTS;
-    scheduler.schedule(commands.runIndexer());
+    scheduler.schedule(commands.indexer.run());
     loop();
     assertEquals(original, indexerIO.volts);
 
@@ -439,7 +457,7 @@ class RequestedStateTest {
   @Test
   void dashboardChangeMovesTheIntakeTarget() {
     double original = IntakeConstants.EXTEND_POS;
-    scheduler.schedule(commands.extendAndIntake());
+    scheduler.schedule(commands.intake.extendAndIntake());
     loop();
     assertEquals(original, extendIO.position);
 

@@ -14,6 +14,8 @@ public class Intake implements Mechanism, RequestedState {
   public Intake(IntakeExtendIO extendIO, IntakeRollerIO rollerIO) {
     extend = new IntakeExtend(extendIO);
     roller = new IntakeRoller(rollerIO);
+    extend.ownedBy(this);
+    roller.ownedBy(this);
   }
 
   public void setExtendPosition(double position) {

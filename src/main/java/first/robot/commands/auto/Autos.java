@@ -2,7 +2,7 @@ package first.robot.commands.auto;
 
 import static org.wpilib.units.Units.Meters;
 
-import first.robot.RobotCommands;
+import first.robot.commands.CommandFactory;
 import first.robot.mechanisms.swerve.Drive;
 import first.robot.util.AllianceFlipUtil;
 import java.util.function.Consumer;
@@ -53,9 +53,9 @@ public class Autos {
   private static final double TUCK_DELAY = 2;
 
   private final Drive drive;
-  private final RobotCommands commands;
+  private final CommandFactory commands;
 
-  public Autos(Drive drive, RobotCommands commands) {
+  public Autos(Drive drive, CommandFactory commands) {
     this.drive = drive;
     this.commands = commands;
   }
@@ -78,15 +78,15 @@ public class Autos {
   }
 
   private Command driveTo(Pose2d bluePose) {
-    return commands.driveToPose(() -> AllianceFlipUtil.apply(bluePose));
+    return commands.drive.driveToPose(() -> AllianceFlipUtil.apply(bluePose));
   }
 
   private Command spinUpForHub() {
-    return commands.spinUpShooterDistance(commands.hubDistance());
+    return commands.shooter.spinUpForDistance(commands.hubDistance());
   }
 
   private Command spinUpForDistance(double meters) {
-    return commands.spinUpShooterDistance(() -> Meters.of(meters));
+    return commands.shooter.spinUpForDistance(() -> Meters.of(meters));
   }
 
   public Command ppA1CycleRegression() {
@@ -110,7 +110,7 @@ public class Autos {
         "DepotOutpost",
         auto -> {
           drive.setPose(center.get());
-          auto.runWhile(commands.followPath("Depot+Outpost"), 15.5, funnelThenIntake());
+          auto.runWhile(commands.drive.followPath("Depot+Outpost"), 15.5, funnelThenIntake());
           aimAtHub(auto);
           auto.run(shootWhileAiming(0.4, 0.4), 1.6);
         });
@@ -120,8 +120,8 @@ public class Autos {
     return step(
         "FunnelThenIntake",
         auto -> {
-          auto.run(commands.funnelAndIntake(), 4.5);
-          auto.start(commands.extendAndIntake());
+          auto.run(commands.intake.funnelAndIntake(), 4.5);
+          auto.start(commands.intake.extendAndIntake());
           auto.pause(1.2);
           auto.run(spinUpForDistance(DEPOT_FROM_CENTER_END_DISTANCE));
         });
@@ -133,9 +133,9 @@ public class Autos {
         auto -> {
           auto.run(eightBalls(), 8.2);
           auto.runWhile(
-              commands.followPath("Depot+Outpost"),
+              commands.drive.followPath("Depot+Outpost"),
               14.5,
-              commands.extendAndIntake(),
+              commands.intake.extendAndIntake(),
               spinUpForDistance(DEPOT_END_DISTANCE));
           aimAtHub(auto);
           auto.run(shootWhileAiming(0.9, 0.9));
@@ -148,7 +148,7 @@ public class Autos {
         auto -> {
           drive.setPose(startPose.get());
           auto.runWhile(
-              commands.followPath(path),
+              commands.drive.followPath(path),
               15.5,
               intakeThenSpinUp(5.5, 5.7, FIRST_CYCLE_END_DISTANCE));
           aimAtHub(auto);
@@ -164,7 +164,7 @@ public class Autos {
           auto.run(commands.stopShootingAuto(), 0.1);
 
           auto.runWhile(
-              commands.followPath(secondPath),
+              commands.drive.followPath(secondPath),
               14.5,
               intakeThenSpinUp(5.5, 5.5, SECOND_CYCLE_END_DISTANCE));
           aimAtHub(auto);
@@ -176,7 +176,7 @@ public class Autos {
     return step(
         "IntakeThenSpinUp",
         auto -> {
-          auto.run(commands.extendAndIntake(), intakeSeconds);
+          auto.run(commands.intake.extendAndIntake(), intakeSeconds);
           auto.pause(spinUpAt - intakeSeconds);
           auto.run(spinUpForDistance(shotDistance));
         });
@@ -194,7 +194,7 @@ public class Autos {
           auto.pause(feedDelay);
           auto.start(commands.feedUp());
           auto.pause(intakeDelay - feedDelay);
-          auto.start(commands.slowlyBringInIntake());
+          auto.start(commands.intake.slowlyBringIn());
           auto.hold();
         });
   }
@@ -252,8 +252,8 @@ public class Autos {
         "CollectThenShootAtHub",
         auto -> {
           collectAndReturn(auto, poses, 5);
-          auto.runWhile(commands.driveToHub(), 3, commands.spinUpShooterHub());
-          shootAndTuck(auto, commands.spinUpShooterHub());
+          auto.runWhile(commands.driveToHub(), 3, commands.shooter.spinUpHub());
+          shootAndTuck(auto, commands.shooter.spinUpHub());
           auto.hold();
         });
   }
@@ -263,8 +263,8 @@ public class Autos {
         "CollectThenShootFromCorner",
         auto -> {
           collectAndReturn(auto, poses, 3.5);
-          auto.runWhile(driveTo(poses.shootFromCorner), 2, commands.spinUpShooter(CORNER_RPM));
-          shootAndTuck(auto, commands.spinUpShooter(CORNER_RPM));
+          auto.runWhile(driveTo(poses.shootFromCorner), 2, commands.shooter.spinUp(CORNER_RPM));
+          shootAndTuck(auto, commands.shooter.spinUp(CORNER_RPM));
           auto.hold();
         });
   }
@@ -275,13 +275,13 @@ public class Autos {
         auto -> {
           collectAndReturn(auto, poses, 3.5);
           auto.runWhile(
-              driveTo(poses.shootFromCorner), 2, commands.spinUpShooter(CORNER_OVER_BUMP_RPM));
+              driveTo(poses.shootFromCorner), 2, commands.shooter.spinUp(CORNER_OVER_BUMP_RPM));
           auto.run(shootFromCorner(), 5);
 
-          auto.run(commands.stopRollers(), 0.05);
-          auto.run(commands.stopShooter());
+          auto.run(commands.intake.stopRollers(), 0.05);
+          auto.run(commands.shooter.stop());
           auto.run(driveTo(poses.overBumpAllianceAlt), 2);
-          auto.runWhile(driveTo(poses.intakeSimple), 3.5, commands.extendAndIntake());
+          auto.runWhile(driveTo(poses.intakeSimple), 3.5, commands.intake.extendAndIntake());
         });
   }
 
@@ -289,20 +289,20 @@ public class Autos {
     return step(
         "ShootFromCorner",
         auto -> {
-          shootAndTuck(auto, commands.spinUpShooter(CORNER_OVER_BUMP_RPM));
+          shootAndTuck(auto, commands.shooter.spinUp(CORNER_OVER_BUMP_RPM));
           auto.hold();
         });
   }
 
   private void collectAndReturn(AutoScript auto, AutoPositions poses, double returnTimeout) {
-    auto.runWhile(driveTo(poses.intakeSimple), 5, commands.extendAndIntake());
+    auto.runWhile(driveTo(poses.intakeSimple), 5, commands.intake.extendAndIntake());
     auto.run(driveTo(poses.overBumpAllianceAlt), returnTimeout);
-    auto.run(commands.stopRollers(), 0.05);
+    auto.run(commands.intake.stopRollers(), 0.05);
   }
 
   private void shootAndTuck(AutoScript auto, Command spinUp) {
     auto.start(spinUp, commands.feedUp());
     auto.pause(TUCK_DELAY);
-    auto.start(commands.extendToAngleAndIntake(() -> INTAKE_TUCKED_POS));
+    auto.start(commands.intake.extendToAngleAndIntake(() -> INTAKE_TUCKED_POS));
   }
 }
