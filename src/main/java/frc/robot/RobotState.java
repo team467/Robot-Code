@@ -154,18 +154,4 @@ public class RobotState {
       this.ledSection = section;
     }
   }
-
-  public enum IntakePosition {
-    STOWED,
-    DEPLOYED,
-    MOVING_OUT,
-    MOVING_IN
-  }
-
-  public enum ClimberPosition {
-    STOWED,
-    DEPLOYED,
-    MOVING_OUT,
-    MOVING_IN
-  }
 }
