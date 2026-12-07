@@ -65,7 +65,7 @@ public class Vision {
       Scheduler.getDefault().addPeriodic(this::periodic);
     }
   }
-
+  
   public void periodic() {
     for (int j = 0; j < cameras.length; ++j) {
       var camera = cameras[j];

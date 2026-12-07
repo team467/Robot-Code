@@ -17,7 +17,6 @@ import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.magicCarpet.MagicCarpet;
 import frc.robot.subsystems.magicCarpet.MagicCarpetSpark;
 import frc.robot.subsystems.shooter.Shooter;
-import frc.robot.subsystems.shooter.ShooterSim;
 import frc.robot.subsystems.shooter.ShooterSpark;
 import frc.robot.subsystems.swerve.Drive;
 import frc.robot.subsystems.swerve.GyroIO;
@@ -164,7 +163,7 @@ public class Robot extends OpModeRobot {
           vision =
               new Vision(drive::addVisionMeasurement);
           leds = new Leds();
-          shooter = new ShooterSpark(Optional.empty());
+          shooter = new ShooterSpark();
           magicCarpet = new MagicCarpetSpark();
           indexer = new IndexerSpark();
           intake = new Intake(new IntakeExtendSpark());
@@ -177,7 +176,7 @@ public class Robot extends OpModeRobot {
         }
 
         case ROBOT_SIMBOT -> {
-          shooter = new ShooterSpark(Optional.of(new ShooterSim()));
+          shooter = new ShooterSpark();
           drive =
               new Drive(
                   new GyroIO() {
@@ -189,6 +188,8 @@ public class Robot extends OpModeRobot {
           vision = new Vision(drive::addVisionMeasurement);
           leds = new Leds();
           magicCarpet = new MagicCarpetSpark();
+          intake = new Intake(new IntakeExtendSpark());
+          indexer = new IndexerSpark();
         }
 
         case ROBOT_BRIEFCASE -> {

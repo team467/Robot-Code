@@ -1,6 +1,6 @@
 package frc.robot.subsystems.swerve;
 
-import org.littletonrobotics.junction.AutoLog;
+import org.wpilib.epilogue.Logged;
 import org.wpilib.math.geometry.Rotation2d;
 
 public interface GyroIO {
@@ -8,7 +8,7 @@ public interface GyroIO {
   default void updateInputs(GyroIOInputs inputs) {
   }
 
-  @AutoLog
+  @Logged
   class GyroIOInputs {
 
     public boolean connected = false;
