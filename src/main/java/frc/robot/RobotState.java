@@ -79,16 +79,10 @@ public class RobotState {
     }
 
     // check combinations of shooter and indexer and intake states
-    if (intake && shooterIsShooting && shooterIsShooting) {
+    if (intake && shooterIsShooting) {
       mode = Mode.INTAKING_INDEXING_SHOOTING;
       return;
-    } else if (intake && shooterIsShooting) {
-      mode = Mode.INTAKING_INDEXING;
-      return;
-    } else if (intake && shooterIsShooting) {
-      mode = Mode.INTAKING_SHOOTING;
-      return;
-    } else if (shooterIsShooting && shooterIsShooting) {
+    } else if (shooterIsShooting) {
       mode = Mode.INDEXING_SHOOTING;
       return;
     }
@@ -97,24 +91,9 @@ public class RobotState {
     if (intake) {
       mode = Mode.INTAKING;
       return;
-    } // else if (intakePosition == IntakePosition.MOVING_IN) {
-    // mode = Mode.INTAKE_MOVING_IN;
-    // return;
-    // } else if (intakePosition == IntakePosition.MOVING_OUT) {
-    //  mode = Mode.INTAKE_MOVING_OUT;
-    //  return;
-    // } else if (intakePosition == IntakePosition.DEPLOYED) {
-    //  mode = Mode.INTAKE_DEPLOYED;
-    //  return;
-    // } else if (intakePosition == IntakePosition.STOWED) {
-    //  mode = Mode.INTAKE_STOWED;
-    //  return;
-    // }
+    }
 
-    if (shooterIsShooting) {
-      mode = Mode.SHOOTER_AT_SPEED;
-      return;
-    } else if (shooterSetpoint.gt(RPM.zero())) {
+    if (shoot) {
       mode = Mode.SHOOTER_SPINNING_UP;
       return;
     }
