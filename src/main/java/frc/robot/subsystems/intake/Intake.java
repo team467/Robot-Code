@@ -6,9 +6,9 @@ import static frc.robot.subsystems.intake.IntakeConstants.INTAKE_VOLTS;
 import com.ctre.phoenix6.signals.InvertedValue;
 import frc.lib.mechanisms.flywheels.KrakenFlywheel;
 import frc.lib.mechanisms.flywheels.ReversibleFlywheel;
-import frc.robot.Bindings;
 import frc.robot.Constants;
 import frc.robot.Constants.RobotType;
+import frc.robot.RobotState;
 import frc.robot.Schematic;
 import frc.robot.subsystems.intake.extend.IntakeExtend;
 import org.wpilib.command3.Command;
@@ -56,24 +56,24 @@ public class Intake {
       }
     }).named("Intake Outtaking"));
 
-    idling.switchTo(retracting).when(() -> Bindings.intakeRetract);
-    idling.switchTo(intaking).when(() -> Bindings.intake);
-    idling.switchTo(outtaking).when(() -> Bindings.outtake);
+    idling.switchTo(retracting).when(() -> RobotState.intakeRetract);
+    idling.switchTo(intaking).when(() -> RobotState.intake);
+    idling.switchTo(outtaking).when(() -> RobotState.outtake);
 
     retracting.switchTo(idling)
-        .when(() -> !Bindings.intake && !Bindings.outtake && !Bindings.intakeRetract);
-    retracting.switchTo(intaking).when(() -> Bindings.intake);
-    retracting.switchTo(outtaking).when(() -> Bindings.outtake);
+        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
+    retracting.switchTo(intaking).when(() -> RobotState.intake);
+    retracting.switchTo(outtaking).when(() -> RobotState.outtake);
 
     intaking.switchTo(idling)
-        .when(() -> !Bindings.intake && !Bindings.outtake && !Bindings.intakeRetract);
-    intaking.switchTo(retracting).when(() -> Bindings.intakeRetract);
-    intaking.switchTo(outtaking).when(() -> Bindings.outtake);
+        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
+    intaking.switchTo(retracting).when(() -> RobotState.intakeRetract);
+    intaking.switchTo(outtaking).when(() -> RobotState.outtake);
 
     outtaking.switchTo(idling)
-        .when(() -> !Bindings.intake && !Bindings.outtake && !Bindings.intakeRetract);
-    outtaking.switchTo(retracting).when(() -> Bindings.intakeRetract);
-    outtaking.switchTo(intaking).when(() -> Bindings.intake);
+        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
+    outtaking.switchTo(retracting).when(() -> RobotState.intakeRetract);
+    outtaking.switchTo(intaking).when(() -> RobotState.intake);
 
     machine.setInitialState(retracting);
 

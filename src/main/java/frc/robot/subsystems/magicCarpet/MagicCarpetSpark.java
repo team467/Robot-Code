@@ -2,7 +2,7 @@ package frc.robot.subsystems.magicCarpet;
 
 import frc.lib.mechanisms.flywheels.SparkFlywheel;
 import frc.lib.utils.TunableWatcher;
-import frc.robot.Bindings;
+import frc.robot.RobotState;
 import frc.robot.Schematic;
 import org.wpilib.command3.StateMachine;
 import org.wpilib.epilogue.Logged;
@@ -50,16 +50,16 @@ public class MagicCarpetSpark implements MagicCarpet {
       }
     }).named("Magic Carpet Reverse"));
 
-    idle.switchTo(run).when(() -> Bindings.intake || Bindings.shooterIsShooting);
-    idle.switchTo(reverse).when(() -> Bindings.outtake);
+    idle.switchTo(run).when(() -> RobotState.intake || RobotState.shooterIsShooting);
+    idle.switchTo(reverse).when(() -> RobotState.outtake);
 
-    run.switchTo(idle).when(() -> !Bindings.intake && !Bindings.shooterIsShooting);
-    run.switchTo(reverse).when(() -> Bindings.outtake);
+    run.switchTo(idle).when(() -> !RobotState.intake && !RobotState.shooterIsShooting);
+    run.switchTo(reverse).when(() -> RobotState.outtake);
 
     reverse.switchTo(idle)
-        .when(() -> !Bindings.intake && !Bindings.shooterIsShooting && !Bindings.outtake);
+        .when(() -> !RobotState.intake && !RobotState.shooterIsShooting && !RobotState.outtake);
     reverse.switchTo(run)
-        .when(() -> !Bindings.outtake && (Bindings.intake || Bindings.shooterIsShooting));
+        .when(() -> !RobotState.outtake && (RobotState.intake || RobotState.shooterIsShooting));
 
     machine.setInitialState(idle);
 

@@ -86,7 +86,7 @@ public class Orchestrator {
   public void zoneBasedShooter() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    Bindings.shooterSetpoint = switch (getCurrentZone()) {
+    RobotState.shooterSetpoint = switch (getCurrentZone()) {
       case NONE -> RPM.zero();
       case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
       case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
@@ -107,7 +107,7 @@ public class Orchestrator {
               .getDistance(drive.getPose().getTranslation())));
     };
 
-    Bindings.shoot = true;
+    RobotState.shoot = true;
   }
 
   public Command zoneBasedAim() {
@@ -183,8 +183,8 @@ public class Orchestrator {
   }
 
   public void spinUpShooterHub() {
-    Bindings.shoot = true;
-    Bindings.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
+    RobotState.shoot = true;
+    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
   }
 
   public Command aimToHub() {

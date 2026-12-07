@@ -338,53 +338,53 @@ public class Robot extends OpModeRobot {
   }
 
   public void stopOuttake() {
-    Bindings.outtake = false;
+    RobotState.outtake = false;
   }
 
   public void outtake() {
-    Bindings.outtake = true;
-    Bindings.intake = false;
-    Bindings.intakeRetract = false;
-    Bindings.shoot = false;
+    RobotState.outtake = true;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
+    RobotState.shoot = false;
   }
 
   public void intake() {
-    Bindings.outtake = false;
-    Bindings.intake = true;
-    Bindings.intakeRetract = false;
+    RobotState.outtake = false;
+    RobotState.intake = true;
+    RobotState.intakeRetract = false;
   }
 
   public void stopIntaking() {
-    Bindings.intake = false;
+    RobotState.intake = false;
   }
 
   public void shoot() {
-    Bindings.outtake = false;
-    Bindings.intake = false;
-    Bindings.intakeRetract = false;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
     Scheduler.getDefault().schedule(orchestrator.zoneBasedAim());
     orchestrator.zoneBasedShooter();
   }
 
   public void stopShooting() {
-    Bindings.shoot = false;
+    RobotState.shoot = false;
   }
 
   public void shootManual() {
-    Bindings.outtake = false;
-    Bindings.intake = false;
-    Bindings.intakeRetract = false;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
     orchestrator.spinUpShooterHub();
   }
 
   public void retractIntake() {
-    Bindings.outtake = false;
-    Bindings.intake = false;
-    Bindings.intakeRetract = true;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = true;
   }
 
   public void stopRetractingIntake() {
-    Bindings.intakeRetract = false;
+    RobotState.intakeRetract = false;
   }
 
   public void driveToHub() {

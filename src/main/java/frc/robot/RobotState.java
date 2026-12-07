@@ -1,20 +1,29 @@
 package frc.robot;
 
 import static org.wpilib.units.Units.Percent;
+import static org.wpilib.units.Units.RPM;
 
 import frc.robot.subsystems.leds.LedPatterns;
 import frc.robot.subsystems.leds.Leds.Sections;
-import org.littletonrobotics.junction.AutoLogOutput;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.internal.DriverStationBackend;
+import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.led.LEDPattern;
+import org.wpilib.units.measure.AngularVelocity;
 
 /**
  * Robot state will hold all the global information that is shared across the subsystems, such as
  * leds or for the shooter to know if the system has a game piece in the robot.
  */
+@Logged
 public class RobotState {
 
+  public static boolean outtake = false;
+  public static boolean shoot = false;
+  public static boolean intake = false;
+  public static boolean intakeRetract = false;
+  public static AngularVelocity shooterSetpoint = RPM.zero();
+  public static boolean shooterIsShooting = false;
   /**
    * The singleton instance of the RobotState class.
    */
@@ -22,27 +31,8 @@ public class RobotState {
   /**
    * Set by the robot if the batter is less than 9V
    */
-  @AutoLogOutput(key = "RobotState/LowBatteryAlert")
   public boolean lowBatteryAlert = false;
-  @AutoLogOutput(key = "RobotState/PoseConfidence")
   public boolean PoseConfidence = false;
-  @AutoLogOutput(key = "RobotState/Intaking")
-  public boolean intaking = false;
-  @AutoLogOutput(key = "RobotState/IntakePosition")
-  public IntakePosition intakePosition = IntakePosition.STOWED;
-  @AutoLogOutput(key = "RobotState/ClimberPosition")
-  public ClimberPosition climberPosition = ClimberPosition.STOWED;
-  @AutoLogOutput(key = "RobotState/IndexerHasFuel")
-  public boolean indexerHasFuel = false;
-  @AutoLogOutput(key = "RobotState/IndexerRunning")
-  public boolean indexerRunning = false;
-  @AutoLogOutput(key = "RobotState/ShooterAtSpeed")
-  public boolean shooterAtSpeed = false;
-  @AutoLogOutput(key = "RobotState/IsAlignedToHub")
-  public boolean isAlignedToHub = false;
-  @AutoLogOutput(key = "RobotState/ShooterSetpoint")
-  public double shooterSetpoint = 0.0;
-  @AutoLogOutput(key = "RobotState/Mode")
   private Mode mode = Mode.OFF;
 
   /**
@@ -88,23 +78,23 @@ public class RobotState {
       return;
     }
 
-    // check combinations of shooter and indexer and intaking states
-    if (intaking && indexerRunning && shooterAtSpeed) {
+    // check combinations of shooter and indexer and intake states
+    if (intake && shooterIsShooting && shooterIsShooting) {
       mode = Mode.INTAKING_INDEXING_SHOOTING;
       return;
-    } else if (intaking && indexerRunning) {
+    } else if (intake && shooterIsShooting) {
       mode = Mode.INTAKING_INDEXING;
       return;
-    } else if (intaking && shooterAtSpeed) {
+    } else if (intake && shooterIsShooting) {
       mode = Mode.INTAKING_SHOOTING;
       return;
-    } else if (indexerRunning && shooterAtSpeed) {
+    } else if (shooterIsShooting && shooterIsShooting) {
       mode = Mode.INDEXING_SHOOTING;
       return;
     }
 
     // Intake
-    if (intaking) {
+    if (intake) {
       mode = Mode.INTAKING;
       return;
     } // else if (intakePosition == IntakePosition.MOVING_IN) {
@@ -121,20 +111,16 @@ public class RobotState {
     //  return;
     // }
 
-    if (shooterAtSpeed) {
+    if (shooterIsShooting) {
       mode = Mode.SHOOTER_AT_SPEED;
       return;
-    } else if (shooterSetpoint > 0.0) {
+    } else if (shooterSetpoint.gt(RPM.zero())) {
       mode = Mode.SHOOTER_SPINNING_UP;
       return;
     }
 
     // Default
     mode = Mode.DEFAULT;
-  }
-
-  public Mode getMode() {
-    return mode;
   }
 
   public enum Mode {

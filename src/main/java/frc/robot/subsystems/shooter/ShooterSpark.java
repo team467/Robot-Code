@@ -23,9 +23,9 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import frc.lib.mechanisms.flywheels.SparkFlywheelSim;
-import frc.robot.Bindings;
 import frc.robot.Constants;
 import frc.robot.Constants.RobotType;
+import frc.robot.RobotState;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.StateMachine;
 import org.wpilib.command3.StateMachine.State;
@@ -110,27 +110,27 @@ public class ShooterSpark implements Shooter, Mechanism {
     ).named("Shooter Idle"));
     State speedingUp = machine.addState(run(coro -> {
       while (!controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(Bindings.shooterSetpoint.in(RPM), ControlType.kVelocity);
+        controller.setSetpoint(RobotState.shooterSetpoint.in(RPM), ControlType.kVelocity);
         coro.yield();
       }
     }).named("Shooter Speed Up"));
     State shooting = machine.addState(run(coro -> {
       while (controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(Bindings.shooterSetpoint.in(RPM), ControlType.kVelocity);
+        controller.setSetpoint(RobotState.shooterSetpoint.in(RPM), ControlType.kVelocity);
         coro.yield();
       }
     }).named("Shooter Shoot"));
 
-    idle.switchTo(speedingUp).when(() -> Bindings.shoot);
+    idle.switchTo(speedingUp).when(() -> RobotState.shoot);
 
-    speedingUp.switchTo(idle).when(() -> !Bindings.shoot);
+    speedingUp.switchTo(idle).when(() -> !RobotState.shoot);
     speedingUp.switchTo(shooting).whenComplete();
 
-    shooting.switchTo(idle).when(() -> !Bindings.shoot);
+    shooting.switchTo(idle).when(() -> !RobotState.shoot);
     shooting.switchTo(speedingUp).whenComplete();
 
-    shooting.onEnter(() -> Bindings.shooterIsShooting = true);
-    shooting.onExit(() -> Bindings.shooterIsShooting = false);
+    shooting.onEnter(() -> RobotState.shooterIsShooting = true);
+    shooting.onExit(() -> RobotState.shooterIsShooting = false);
 
     machine.setInitialState(idle);
 

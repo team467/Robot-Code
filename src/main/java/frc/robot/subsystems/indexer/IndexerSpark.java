@@ -4,7 +4,7 @@ import static frc.robot.subsystems.indexer.IndexerConstants.FEEDUP_VOLT;
 import static org.wpilib.units.Units.Amps;
 
 import frc.lib.mechanisms.flywheels.SparkFlywheel;
-import frc.robot.Bindings;
+import frc.robot.RobotState;
 import frc.robot.Schematic;
 import org.wpilib.command3.StateMachine;
 import org.wpilib.command3.StateMachine.State;
@@ -50,14 +50,14 @@ public class IndexerSpark implements Indexer {
         }).named("Indexer Reverse")
     );
 
-    idle.switchTo(indexing).when(() -> Bindings.shooterIsShooting);
-    idle.switchTo(reversing).when(() -> Bindings.outtake);
+    idle.switchTo(indexing).when(() -> RobotState.shooterIsShooting);
+    idle.switchTo(reversing).when(() -> RobotState.outtake);
 
-    indexing.switchTo(idle).when(() -> !Bindings.shooterIsShooting && !Bindings.outtake);
-    indexing.switchTo(reversing).when(() -> Bindings.outtake);
+    indexing.switchTo(idle).when(() -> !RobotState.shooterIsShooting && !RobotState.outtake);
+    indexing.switchTo(reversing).when(() -> RobotState.outtake);
 
-    reversing.switchTo(idle).when(() -> !Bindings.outtake && !Bindings.shooterIsShooting);
-    reversing.switchTo(indexing).when(() -> !Bindings.outtake && Bindings.shooterIsShooting);
+    reversing.switchTo(idle).when(() -> !RobotState.outtake && !RobotState.shooterIsShooting);
+    reversing.switchTo(indexing).when(() -> !RobotState.outtake && RobotState.shooterIsShooting);
 
     machine.setInitialState(idle);
 
