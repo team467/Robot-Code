@@ -4,9 +4,18 @@
 
 package frc.robot;
 
+import static frc.robot.subsystems.shooter.ShooterConstants.CLOSE_HUB_SHOOTER_RPM;
+import static org.wpilib.math.util.Units.inchesToMeters;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.RPM;
+
+import frc.lib.utils.AllianceFlipUtil;
 import frc.lib.utils.Tunable;
 import frc.lib.utils.TunableWatcher;
+import frc.robot.FieldConstants.Hub;
 import frc.robot.commands.auto.Autos;
+import frc.robot.commands.auto.DriveToPose;
+import frc.robot.commands.auto.RotateToOrientation;
 import frc.robot.commands.drive.DriveCommands;
 import frc.robot.opmodes.AutoOpMode;
 import frc.robot.subsystems.indexer.Indexer;
@@ -17,6 +26,7 @@ import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.magicCarpet.MagicCarpet;
 import frc.robot.subsystems.magicCarpet.MagicCarpetSpark;
 import frc.robot.subsystems.shooter.Shooter;
+import frc.robot.subsystems.shooter.ShooterConstants;
 import frc.robot.subsystems.shooter.ShooterSpark;
 import frc.robot.subsystems.swerve.Drive;
 import frc.robot.subsystems.swerve.GyroIO;
@@ -24,6 +34,8 @@ import frc.robot.subsystems.swerve.GyroIOPigeon2;
 import frc.robot.subsystems.swerve.ModuleIOSim;
 import frc.robot.subsystems.swerve.ModuleIOTalonSpark;
 import frc.robot.subsystems.vision.Vision;
+import frc.robot.util.Zone;
+import frc.robot.util.Zone.Tuple2d;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.ScanResult;
@@ -32,6 +44,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
@@ -48,11 +61,14 @@ import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
 import org.wpilib.units.Measure;
 import org.wpilib.units.Unit;
 import org.wpilib.units.Units;
+import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
@@ -65,6 +81,11 @@ import org.wpilib.util.Alert.Level;
 @Logged
 public class Robot extends OpModeRobot {
 
+  private final Pose2d BBumpClosePose =
+      new Pose2d(4.415811061859131, 5.599213600158691, new Rotation2d());
+  private final Pose2d BBumpFarPose =
+      new Pose2d(11.334761619567871, 5.599213600158691, new Rotation2d());
+  private final double FRONT_HUB_OFFSET = inchesToMeters(58.0);
   private static final double canErrorTimeThreshold = 0.5; // Seconds to disable alert
   private final Timer canInitialErrorTimer = new Timer();
   private final Timer canErrorTimer = new Timer();
@@ -74,7 +95,6 @@ public class Robot extends OpModeRobot {
       new Alert("Init Alerts",
           "Battery voltage is very low, consider turning off the robot or replacing the battery.",
           Level.MEDIUM);
-  private final Orchestrator orchestrator;
   // Controller
   private final CommandGamepad driverController = new CommandGamepad(0);
   // Subsystems
@@ -85,6 +105,10 @@ public class Robot extends OpModeRobot {
   private MagicCarpet magicCarpet;
   private Indexer indexer;
   private Shooter shooter = null;
+  private final Zone zone1;
+  private final Zone zone2;
+  private final Zone zone3;
+  private final Zone zone4;
 
   /**
    * This function is run when the robot is first started up and should be used for any
@@ -197,9 +221,18 @@ public class Robot extends OpModeRobot {
       }
     }
 
-    orchestrator =
-        new Orchestrator(
-            drive, shooter, indexer);
+    zone1 = new Zone(drive::getPose);
+    zone2 = new Zone(drive::getPose);
+    zone3 = new Zone(drive::getPose);
+    zone4 = new Zone(drive::getPose);
+    zone1.initializeZone(new Tuple2d(0.0, 0.0), new Tuple2d(3.993527889251709, 8.100430488586426));
+    zone2.initializeZone(
+        new Tuple2d(4.307533264160156, 8.04629135131836), new Tuple2d(11.9086332321167, 0));
+    zone3.initializeZone(
+        new Tuple2d(13.69521713256836, 4.061668872833252),
+        new Tuple2d(16.51043891906738, 8.078774452209473));
+    zone4.initializeZone(
+        new Tuple2d(13.69521713256836, 4.061668872833252), new Tuple2d(16.564579010009766, 0));
     Autos autos = new Autos(this);
 //    AutoBuilder.configure(
 //        drive::getPose,
@@ -334,7 +367,86 @@ public class Robot extends OpModeRobot {
 
   public void updateContainerPeriodic() {
     RobotState.getInstance().updateLEDState();
-    orchestrator.orchestratorPeriodic();
+  }
+
+  private ZoneId getCurrentZone() {
+    if (zone1.isInZoneForAlliance()) {
+      return ZoneId.ZONE_1;
+    }
+    if (zone2.isInZoneForAlliance()) {
+      return ZoneId.ZONE_2;
+    }
+    if (zone3.isInZoneForAlliance()) {
+      return ZoneId.ZONE_3;
+    }
+    if (zone4.isInZoneForAlliance()) {
+      return ZoneId.ZONE_4;
+    }
+    return ZoneId.NONE;
+  }
+
+  private void zoneBasedShooter() {
+    DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
+
+    RobotState.shooterSetpoint = switch (getCurrentZone()) {
+      case NONE -> RPM.zero();
+      case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
+      case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
+          ? ShooterSpark.calculateSetpoint(
+          Meters.of(AllianceFlipUtil.apply(BBumpClosePose).getTranslation()
+              .getDistance((drive.getPose().getTranslation()))))
+          : ShooterSpark.calculateSetpoint(Meters.of(
+              AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
+                  .getTranslation()
+                  .getDistance(drive.getPose().getTranslation())));
+      case ZONE_3 -> ShooterSpark.calculateSetpoint(Meters.of(
+          AllianceFlipUtil.apply(BBumpFarPose)
+              .getTranslation()
+              .getDistance(drive.getPose().getTranslation())));
+      case ZONE_4 -> ShooterSpark.calculateSetpoint(Meters.of(
+          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
+              .getTranslation()
+              .getDistance(drive.getPose().getTranslation())));
+    };
+
+    RobotState.shoot = true;
+  }
+
+  private Command zoneBasedAim() {
+    DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
+
+    return Command.noRequirements(
+        coro -> {
+          switch (getCurrentZone()) {
+            case ZONE_1 -> coro.await(aimToHub());
+            case ZONE_2 -> {
+              if (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2) {
+                coro.await(new RotateToOrientation().get(drive,
+                    AllianceFlipUtil.apply(BBumpClosePose)));
+              } else {
+                coro.await(new RotateToOrientation().get(drive,
+                    AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))));
+              }
+            }
+            case ZONE_3 -> coro.await(new RotateToOrientation().get(drive,
+                AllianceFlipUtil.apply(BBumpFarPose)));
+            case ZONE_4 -> coro.await(new RotateToOrientation().get(drive,
+                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
+            case NONE -> {
+            }
+          }
+        }
+    ).named("Zone Based Aim");
+  }
+
+  private Distance getHubDistance() {
+    return Meters.of(
+        AllianceFlipUtil.apply(Hub.innerCenterPoint.toTranslation2d())
+            .getDistance(
+                drive
+                    .getPose()
+                    .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
+                    .getTranslation()));
   }
 
   public void stopOuttake() {
@@ -362,8 +474,8 @@ public class Robot extends OpModeRobot {
     RobotState.outtake = false;
     RobotState.intake = false;
     RobotState.intakeRetract = false;
-    Scheduler.getDefault().schedule(orchestrator.zoneBasedAim());
-    orchestrator.zoneBasedShooter();
+    Scheduler.getDefault().schedule(zoneBasedAim());
+    zoneBasedShooter();
   }
 
   public void stopShooting() {
@@ -374,7 +486,12 @@ public class Robot extends OpModeRobot {
     RobotState.outtake = false;
     RobotState.intake = false;
     RobotState.intakeRetract = false;
-    orchestrator.spinUpShooterHub();
+    spinUpShooterHub();
+  }
+
+  private void spinUpShooterHub() {
+    RobotState.shoot = true;
+    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
   }
 
   public void retractIntake() {
@@ -388,7 +505,47 @@ public class Robot extends OpModeRobot {
   }
 
   public void driveToHub() {
-    Scheduler.getDefault().schedule(orchestrator.driveToHub());
+    Scheduler.getDefault().schedule(driveToHubCommand());
+  }
+
+  private Command driveToHubCommand() {
+    return new DriveToPose().get(drive, () -> {
+      Pose2d hubApproachPose =
+          AllianceFlipUtil.apply(
+              Hub.nearFace.transformBy(
+                  new Transform2d(FRONT_HUB_OFFSET, 0.0, Rotation2d.fromDegrees(0.0))));
+      var sameAsAlignAndShootHeading =
+          AllianceFlipUtil.apply(Hub.blueCenter)
+              .minus(hubApproachPose.getTranslation())
+              .getAngle();
+      if (sameAsAlignAndShootHeading.isEmpty()) {
+        sameAsAlignAndShootHeading = Optional.of(Rotation2d.ZERO);
+      }
+      return new Pose2d(hubApproachPose.getTranslation(), sameAsAlignAndShootHeading.get());
+    });
+  }
+
+  private Command aimToHub() {
+    return new DriveToPose().get(drive, () ->
+        new Pose2d(
+            drive.getPose().getX(),
+            drive.getPose().getY(),
+            AllianceFlipUtil.apply(Hub.blueCenter)
+                .plus(new Translation2d(-0.4, 0))
+                .minus(
+                    drive
+                        .getPose()
+                        .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
+                        .getTranslation())
+                .getAngle().get()));
+  }
+
+  private enum ZoneId {
+    NONE,
+    ZONE_1,
+    ZONE_2,
+    ZONE_3,
+    ZONE_4
   }
 
   /**
