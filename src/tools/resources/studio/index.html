@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Studio</title>
+<style>
+:root {
+  --bg: #f3ede2; --surface: #fbf7ef; --sunken: #ebe2d1;
+  --ink: #2e2a22; --ink2: #5a5244; --ink3: #776e5c;
+  --line: rgba(70, 55, 30, 0.13); --line2: rgba(70, 55, 30, 0.26);
+  --accent: #a4572f; --accent-bg: #f3dfd0; --blue: #48664a; --blue2: #8fa886;
+  --bad: #a13f33; --bad-bg: #f3dcd5; --good: #456f44;
+  --sand: #e6d7b6; --sage: #cfdcc2; --clay: #ecd0bf; --mist: #cddcdc;
+  --blue-side: #7d9bb5; --red-side: #c98a7d;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1915; --surface: #25211b; --sunken: #302a21;
+    --ink: #efe7d8; --ink2: #c3b9a5; --ink3: #978d79;
+    --line: rgba(240, 225, 195, 0.1); --line2: rgba(240, 225, 195, 0.2);
+    --accent: #dda074; --accent-bg: #3b2b1f; --blue: #a9c49e; --blue2: #7f9a76;
+    --bad: #e3978a; --bad-bg: #3b2521; --good: #9cc28f;
+    --sand: #4a402a; --sage: #34432f; --clay: #4d362b; --mist: #2f4141;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { font: 14px/20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 240px 1fr; }
+button, input, select { font: inherit; color: inherit; }
+nav { border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); }
+nav h1 { font-size: 15px; font-weight: 600; padding: 4px 12px 16px; }
+nav h1 span { color: var(--ink3); font-weight: 400; }
+nav .group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+nav .group > button.folder { height: 28px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); justify-content: flex-start; gap: 8px; }
+nav .group > button.folder::before { content: ""; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--ink3); flex: none; }
+nav .group.closed > button.folder::before { transform: rotate(-90deg); }
+nav .group.closed > button[data-page]:not([aria-current="page"]) { display: none; }
+nav .group > button[data-page] { margin-left: 10px; }
+.leds { display: flex; gap: 3px; padding: 8px; background: #23201b; border-radius: 999px; width: fit-content; max-width: 100%; }
+.leds i { width: 9px; height: 9px; border-radius: 50%; background: #000; flex: none; }
+input[type="color"] { height: 32px; width: 100%; min-width: 48px; padding: 2px; border: 1px solid var(--line2); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.steps { display: grid; gap: 6px; margin: 12px 0; }
+.steps .step { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sunken); border-radius: 8px; }
+.steps .step code { flex: 1; }
+.btn.small { height: 26px; padding: 0 8px; }
+.tree { border: 1px solid var(--line2); border-left: 4px solid var(--tab, var(--sage)); border-radius: 10px; padding: 10px 12px; margin: 6px 0; background: var(--surface); }
+.tree.sequence { --tab: var(--sand); } .tree.parallel { --tab: var(--sage); } .tree.race { --tab: var(--clay); } .tree.deadline { --tab: var(--mist); } .tree.ready { --tab: var(--sage); }
+.tree > .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.tree > .head select, .tree .add select, .tree .add input { width: auto; }
+.tree .leaf { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--sunken); border-radius: 8px; margin: 6px 0; flex-wrap: wrap; }
+.tree .leaf code { flex: 1; min-width: 140px; }
+.tree .add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line2); }
+.tree input.secs { width: 64px; min-width: 0; }
+.tree small { color: var(--ink3); font-size: 12px; }
+.cmdlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
+.cmdlist h4 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.cmdlist code { display: block; }
+.card p.note { margin-top: 12px; color: var(--ink2); font-size: 13px; max-width: 760px; }
+nav button { height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--ink2); display: flex; justify-content: space-between; align-items: center; }
+nav button:hover { background: var(--sunken); }
+nav button[aria-current="page"] { background: var(--sunken); border-color: var(--line); color: var(--ink); }
+nav .count { font: 12px var(--mono); color: var(--accent); }
+nav .foot { margin-top: auto; padding: 12px; font-size: 12px; line-height: 16px; color: var(--ink3); }
+main { overflow: auto; padding: 28px 32px 96px; }
+.page { max-width: 1040px; }
+h2 { font-size: 22px; line-height: 28px; font-weight: 500; }
+.sub { color: var(--ink2); margin: 4px 0 24px; max-width: 680px; }
+h3 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+.card { --tab: var(--sand); position: relative; background: var(--surface); border: 1px solid var(--line2); border-radius: 0 12px 12px 12px; padding: 18px 20px 20px; margin: 44px 0 16px; }
+.card:nth-of-type(4n+2) { --tab: var(--sage); }
+.card:nth-of-type(4n+3) { --tab: var(--clay); }
+.card:nth-of-type(4n) { --tab: var(--mist); }
+.card > header { display: flex; justify-content: flex-end; align-items: baseline; min-height: 18px; margin-bottom: 12px; cursor: pointer; }
+.card > header h3 { position: absolute; left: -1px; top: -30px; height: 30px; margin: 0; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 8px; background: var(--tab); border: 1px solid var(--line2); border-bottom: 0; border-radius: 10px 10px 0 0; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card > header h3::before { content: ""; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--ink2); transition: transform 0.15s; flex: none; }
+.card.closed > header h3::before { transform: rotate(-90deg); }
+.card:not(:has(> header)) { border-radius: 12px; margin-top: 16px; }
+.card.closed { padding-bottom: 6px; }
+.card.closed > header { margin-bottom: 0; }
+.card.closed > :not(header) { display: none; }
+@media (prefers-reduced-motion: reduce) { .card > header h3::before { transition: none; } }
+.card > header span { font: 12px var(--mono); color: var(--ink3); }
+.row { display: grid; grid-template-columns: 220px 150px 1fr; gap: 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row .label { font-weight: 500; }
+.row .name { font: 11px/16px var(--mono); color: var(--ink3); word-break: break-all; }
+.row .help { color: var(--ink2); font-size: 13px; }
+.row .warn { color: var(--bad); font-size: 13px; margin-top: 4px; }
+.row.changed .label::after { content: " edited"; font: 11px var(--mono); color: var(--accent); }
+.tag { display: inline-block; font: 11px/16px var(--mono); color: var(--ink3); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; margin-top: 4px; }
+.tag.live { color: var(--good); }
+input[type="text"], input[type="number"], select { height: 32px; width: 100%; padding: 0 8px; border: 1px solid var(--line2); border-radius: 8px; background: var(--surface); font-family: var(--mono); font-size: 13px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--blue2); outline-offset: 1px; }
+input.bad { border-color: var(--bad); background: var(--bad-bg); }
+code, .code { font: 12px/18px var(--mono); color: var(--ink2); word-break: break-word; }
+.unit { display: flex; gap: 8px; align-items: center; }
+.unit small { font: 11px var(--mono); color: var(--ink3); white-space: nowrap; }
+.switch { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.switch button { height: 30px; padding: 0 12px; border: 0; background: var(--surface); cursor: pointer; color: var(--ink2); }
+.switch button[aria-pressed="true"] { background: var(--sunken); color: var(--ink); font-weight: 500; }
+.btn { height: 32px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.btn:hover { background: var(--sunken); }
+.btn.primary { background: var(--blue); color: var(--surface); border-color: var(--blue); }
+.btn.primary:hover { background: var(--blue); filter: brightness(1.08); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end; }
+.form label { font-size: 12px; color: var(--ink2); display: grid; gap: 4px; }
+pre.out { margin-top: 12px; padding: 12px; background: var(--sunken); border-radius: 8px; font: 12px/18px var(--mono); white-space: pre-wrap; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink3); padding: 0 8px 8px; }
+td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+td.mono, th.mono { font-family: var(--mono); font-size: 12px; }
+td input { width: 88px; }
+.dup { color: var(--bad); font-size: 12px; }
+.bar { position: fixed; left: 240px; right: 0; bottom: 0; padding: 12px 32px; background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
+.bar span { margin-right: auto; color: var(--ink2); }
+dialog { margin: auto; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 24px; width: min(760px, 92vw); }
+dialog::backdrop { background: rgba(10, 14, 22, 0.45); }
+.diff { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.diff p { font: 12px/18px var(--mono); padding: 2px 12px; white-space: pre-wrap; word-break: break-word; }
+.diff .file { background: var(--sunken); color: var(--ink2); padding: 6px 12px; }
+.diff .del { color: var(--bad); background: var(--bad-bg); }
+.diff .add { color: var(--good); }
+.actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+.curve { display: grid; grid-template-columns: 420px 1fr; gap: 28px; align-items: start; }
+.curve svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink2); margin-top: 8px; }
+.legend i { display: inline-block; width: 16px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.readout { font: 12px/18px var(--mono); color: var(--ink2); margin-top: 12px; }
+.slider { display: grid; grid-template-columns: 1fr 84px; gap: 12px; align-items: center; margin: 4px 0 14px; }
+.slider label { grid-column: 1 / -1; display: flex; justify-content: space-between; font-weight: 500; }
+.slider label small { font-weight: 400; color: var(--ink3); }
+input[type="range"] { width: 100%; accent-color: var(--blue2); }
+.status { font: 12px var(--mono); color: var(--ink3); }
+.status.on { color: var(--good); }
+.status.off { color: var(--bad); }
+.conn { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
+.empty { color: var(--ink3); padding: 12px 0; }
+.fieldwrap { background: var(--sunken); border-radius: 10px; padding: 8px; }
+.fieldwrap svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; }
+.fieldwrap .pose { cursor: grab; }
+.fieldwrap .pose:active { cursor: grabbing; }
+.posegrid { display: grid; grid-template-columns: minmax(140px, 1.4fr) repeat(3, minmax(70px, 1fr)); gap: 8px 12px; align-items: center; margin-top: 16px; font-size: 13px; }
+.posegrid .head { font-size: 12px; color: var(--ink3); }
+.posegrid .name { font: 12px var(--mono); }
+.posegrid .name.changed::after { content: " moved"; color: var(--accent); }
+td .btn { height: 28px; }
+td code { white-space: nowrap; }
+td, th { text-align: left; padding: 8px 10px 8px 0; border-top: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+th { border-top: 0; font-weight: 500; color: var(--ink3); font-size: 12px; }
+.pill { font: 12px var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--sunken); white-space: nowrap; }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.good { color: var(--good); }
+.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.inline select, .inline input { width: auto; min-width: 110px; }
+@media (max-width: 900px) {
+  body { grid-template-columns: 1fr; }
+  nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav .foot { display: none; }
+  .bar { left: 0; }
+  .row, .curve, .form { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<nav>
+  <h1>Robot Studio <span>467</span></h1>
+  <div class="group" data-group="Robot"><button class="folder" type="button">Robot</button>
+    <button data-page="mechanisms">Mechanisms</button>
+    <button data-page="drive">Drive</button>
+    <button data-page="can">CAN IDs</button>
+    <button data-page="leds">LEDs</button></div>
+  <div class="group" data-group="Controls"><button class="folder" type="button">Controls</button>
+    <button data-page="buttons">Buttons</button>
+    <button data-page="builder">Command builder</button></div>
+  <div class="group" data-group="Autonomous"><button class="folder" type="button">Autonomous</button>
+    <button data-page="field">Field poses</button>
+    <button data-page="paths">Path events <span class="count" id="pathCount"></span></button></div>
+  <div class="group" data-group="Tuning"><button class="folder" type="button">Tuning</button>
+    <button data-page="live">Live tuning</button></div>
+  <div class="foot">Edits the Java constants files in this project. Nothing is written until you review and save.</div>
+</nav>
+<main><div class="page" id="page"></div></main>
+<div class="bar" id="bar" hidden><span id="barText"></span><button class="btn" id="discard">Discard</button><button class="btn primary" id="review">Review changes</button></div>
+<dialog id="dialog"></dialog>
+<script>
+const TOKEN = "{{TOKEN}}";
+const $ = (selector, root = document) => root.querySelector(selector);
+const el = (tag, attributes = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value === true) node.setAttribute(key, "");
+    else if (value !== false && value != null) node.setAttribute(key, value);
+  }
+  for (const child of children.flat(3)) {
+    if (child != null && child !== false) node.append(child.nodeType ? child : String(child));
+  }
+  return node;
+};
+
+const fill = (node, ...children) => node.replaceChildren(...children.flat(3).filter((child) => child != null && child !== false));
+
+async function api(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "X-Studio-Token": TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await response.json().catch(() => ({ error: "The tool did not answer." }));
+  if (!response.ok && String(data.error || "").startsWith("Unknown request")) throw new Error("The Robot Studio running in your terminal is older than this page. Stop it with Ctrl+C and run ./gradlew studio again.");
+  if (!response.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+let state = { leds: { rules: [], conditions: [], length: 60 }, builder: { built: [] }, files: [], robots: [], canIds: [], field: { poses: [] }, bindings: { bindings: [], sections: [], commands: [], buttons: [], triggers: [], controllers: [] }, paths: { items: [], files: [] } };
+let page = location.hash.slice(1) || "mechanisms";
+const edits = {};
+const canEdits = {};
+const poseEdits = {};
+let notice = "";
+const folds = {};
+const builder = { name: "", root: { kind: "group", type: "sequence", timeout: "", children: [] } };
+let ledPreviews = [];
+try { Object.assign(folds, JSON.parse(localStorage.getItem("studioFolds") || "{}")); } catch (error) {}
+function saveFolds() { try { localStorage.setItem("studioFolds", JSON.stringify(folds)); } catch (error) {} }
+let created = "";
+
+const HELP = [
+  [/OPPOSES_MOTOR_1$/, "Set to true if this motor is mounted facing the other way from motor 1, so it must spin the opposite direction to help."],
+  [/INVERTED$/, "Flips which direction counts as forward. Change it if the mechanism moves the wrong way on a positive command."],
+  [/CURRENT_LIMIT$/, "Most current the motor may draw, in amps. Lower protects the motor, wiring and breaker; too low makes the mechanism weak or slow.", { min: 1, max: 120, warn: (v) => (v > 60 ? "Above 60 A. Mechanism motors usually sit behind a 40 A breaker." : v < 5 ? "Very low; the motor may not move a load." : "") }],
+  [/VOLTAGE_COMPENSATION$/, "The motor controller scales its output as if the battery were always at this voltage, so behaviour stays the same as the battery drains.", { min: 6, max: 13 }],
+  [/^MAX_VOLTS$/, "Voltage sent to the drive motors at full stick. Lower it to cap the robot's power while learning to drive.", { min: 0, max: 12, warn: (v) => (v > 12 ? "A battery cannot supply more than about 12 V." : "") }],
+  [/_VOLTS$/, "Voltage sent to the motor for this action. 12 is full power; the sign sets the direction.", { min: -12, max: 12, warn: (v) => (Math.abs(v) > 12 ? "A battery cannot supply more than about 12 V." : "") }],
+  [/SIM_(P|D|KS|KV)$/, "Used only in simulation. It does not change the real robot."],
+  [/(_KP|PID_P)$/, "Proportional gain: how hard the controller pushes for each unit of error. Too low is sluggish; too high oscillates.", { min: 0 }],
+  [/(_KI|PID_I)$/, "Integral gain: builds up while a small error persists. Rarely needed and easy to make unstable.", { min: 0 }],
+  [/(_KD|PID_D)$/, "Derivative gain: resists fast change, damping overshoot. Too high makes the motor twitchy and noisy.", { min: 0 }],
+  [/_KS$/, "Static friction feedforward: the voltage needed to just start the mechanism moving.", { min: 0 }],
+  [/_KV$/, "Velocity feedforward: volts needed per unit of speed to hold that speed."],
+  [/_KG$/, "Gravity feedforward: the voltage needed to hold the mechanism still against gravity. Find it by raising the value until the mechanism just stops sinking.", { min: 0 }],
+  [/^TARGET_VELOCITY$/, "Speed the mechanism spins up to, in motor rotations per second."],
+  [/_KA$/, "Acceleration feedforward: extra volts per unit of acceleration."],
+  [/TOLERANCE/, "How close to the target counts as arrived. Too tight and commands may never finish; too loose and it stops early.", { min: 0 }],
+  [/TIMEOUT/, "How long to wait before giving up, so one stuck mechanism does not block everything after it.", { min: 0 }],
+  [/^DEADBAND$/, "Stick movement smaller than this is ignored, so a stick that does not centre perfectly does not make the robot creep.", { min: 0, max: 0.5, warn: (v) => (v > 0.25 ? "A large deadband makes fine control hard." : "") }],
+  [/EXPONENT$/, "Shape of the stick response. 1 is linear, 2 is squared, 3 is cubed. Higher gives finer control near the centre and a sharper ramp near the edge.", { min: 1, max: 4 }],
+  [/SPEED_SCALE$/, "Fraction of top speed reached at full stick. 1 is full speed.", { min: 0, max: 1, warn: (v) => (v > 1 ? "Above 1 asks for more than the robot's top speed." : "") }],
+  [/MAX_VELOCITY$/, "Speed cap for this motion."],
+  [/MAX_ACCELERATION$/, "Acceleration cap for this motion. Lower is gentler and less likely to slip the wheels."],
+  [/^TANK_DRIVE$/, "Which drivetrain the robot has. Change it from the Drive page."],
+  [/^TRACK_WIDTH_METERS$/, "Distance between the left and right wheels. Used to work out turning when the gyro is not available, and in simulation.", { min: 0 }],
+  [/VOLTAGE_SLEW_RATE$/, "Slew rate limiter for voltage requests: the most the voltage may change, in volts per second. 24 takes half a second to go from 0 to 12 V. Lower is gentler on the mechanism and the battery but slower to respond.", { min: 0.1 }],
+  [/VELOCITY_SLEW_RATE$/, "Slew rate limiter for the speed target: the most the target may change, in the mechanism's speed units per second. Lower spins up more gently but takes longer to reach speed.", { min: 0.1 }],
+  [/REDUCTION$|GEAR_RATIO$/, "Motor turns for one turn of the mechanism: 12.5 means the motor spins 12.5 times for one turn of the output. Positions, speeds, targets and tolerances are then measured at the mechanism. Must match the real gearbox, or every distance and speed will be wrong. The PID and feedforward gains stay per motor turn, so changing this does not undo your tuning.", { min: 0.01, warn: (v) => (v < 1 ? "Below 1 means the mechanism turns faster than the motor. Check this is what you mean." : "") }],
+  [/WHEEL_RADIUS/, "Used to convert wheel rotation into distance. A wrong value makes odometry drift."],
+  [/MAX_AMBIGUITY$/, "A single-tag camera estimate is rejected when its ambiguity is above this. Lower is stricter.", { min: 0, max: 1 }],
+  [/MAX_Z_ERROR$/, "A camera estimate is rejected when it puts the robot this far above or below the floor.", { min: 0 }],
+  [/STD_DEV/, "How uncertain a camera estimate is assumed to be. Higher means vision is trusted less.", { min: 0 }],
+  [/DPAD_SPEED/, "Speed used when nudging the robot with the d-pad.", { min: 0 }],
+];
+
+function helpFor(name) {
+  for (const [pattern, text, options] of HELP) {
+    if (pattern.test(name)) return { text, ...(options || {}) };
+  }
+  return { text: "" };
+}
+
+function humanize(name) {
+  const words = name.toLowerCase().split("_");
+  const upper = new Set(["kp", "ki", "kd", "ks", "kv", "ka", "pid", "can", "id", "ff", "pp", "moi", "cof", "rpm"]);
+  return words.map((word, i) => (upper.has(word) ? (word.startsWith("k") && word.length === 2 ? "k" + word[1].toUpperCase() : word.toUpperCase()) : i === 0 ? word[0].toUpperCase() + word.slice(1) : word)).join(" ");
+}
+
+function currentValue(file, setting) {
+  const pending = edits[file.id];
+  return pending && setting.name in pending ? pending[setting.name] : setting.value;
+}
+
+function setEdit(file, setting, value) {
+  edits[file.id] = edits[file.id] || {};
+  if (String(value) === setting.value) delete edits[file.id][setting.name];
+  else edits[file.id][setting.name] = String(value);
+  if (!Object.keys(edits[file.id]).length) delete edits[file.id];
+  updateBar();
+}
+
+function validNumber(text, type) {
+  return type === "int" ? /^-?\d{1,9}$/.test(text) : /^-?\d{1,12}(\.\d{1,12})?$/.test(text);
+}
+
+function pendingCount() {
+  return Object.values(edits).reduce((sum, changes) => sum + Object.keys(changes).length, 0) + Object.keys(canEdits).length + Object.keys(poseEdits).length;
+}
+
+function updateBar() {
+  const count = pendingCount();
+  $("#bar").hidden = count === 0;
+  $("#barText").textContent = count + (count === 1 ? " unsaved change" : " unsaved changes");
+}
+
+function settingRow(file, setting) {
+  const help = helpFor(setting.name);
+  const row = el("div", { class: "row" });
+  const warn = el("div", { class: "warn" });
+  const refresh = () => {
+    const value = currentValue(file, setting);
+    row.classList.toggle("changed", value !== setting.value);
+    warn.textContent = setting.kind === "number" && help.warn && validNumber(value, setting.type) ? help.warn(Number(value)) : "";
+  };
+
+  let control;
+  if (setting.kind === "boolean") {
+    const make = (text) =>
+      el("button", { type: "button", "aria-pressed": String(currentValue(file, setting) === text), onclick: () => { setEdit(file, setting, text); for (const b of control.children) b.setAttribute("aria-pressed", String(b.textContent === text)); refresh(); } }, text);
+    control = el("div", { class: "switch" }, make("false"), make("true"));
+  } else if (setting.kind === "number") {
+    const input = el("input", { type: "text", inputmode: "decimal", value: currentValue(file, setting), "aria-label": setting.name });
+    input.addEventListener("input", () => {
+      const text = input.value.trim();
+      const type = setting.unit ? "double" : setting.type;
+      input.classList.toggle("bad", !validNumber(text, type));
+      if (validNumber(text, type)) { setEdit(file, setting, text); refresh(); }
+    });
+    control = setting.unit ? el("div", { class: "unit" }, input, el("small", {}, setting.unit.toLowerCase())) : input;
+  } else {
+    control = el("div", { class: "code", title: "Computed in code; edit it in the Java file" }, setting.value.trim());
+  }
+
+  row.append(
+    el("div", {}, el("div", { class: "label" }, humanize(setting.name)), el("div", { class: "name" }, setting.name)),
+    el("div", {}, control),
+    el("div", {}, el("div", { class: "help" }, help.text || (setting.kind === "code" ? "Computed from other values. Shown for reference." : "")), warn,
+      setting.kind === "code" ? null : el("span", { class: "tag" + (setting.live ? " live" : "") }, setting.live ? "live tunable" : "needs redeploy")));
+  refresh();
+  return row;
+}
+
+function fileCard(file, filter) {
+  const settings = file.settings.filter(filter || (() => true));
+  if (!settings.length) return null;
+  return el("section", { class: "card file" }, el("header", {}, el("h3", {}, file.group), el("span", {}, file.id)), settings.map((setting) => settingRow(file, setting)));
+}
+
+function renderMechanisms() {
+  const root = $("#page");
+  const mechanisms = state.files.filter((file) => file.id.startsWith("mechanisms/") && file.folder !== "swerve" && file.folder !== "tank");
+  const others = state.files.filter((file) => !file.id.startsWith("mechanisms/"));
+  const output = el("pre", { class: "out", hidden: !created }, created);
+  const name = el("input", { type: "text", placeholder: "Climber" });
+  const motor = el("select", {}, el("option", {}, "sparkmax"), el("option", {}, "talonfx"));
+  const control = el("select", {}, el("option", {}, "voltage"), el("option", {}, "position"), el("option", {}, "velocity"));
+  const feedforward = el("select", {});
+  const FEEDFORWARD = { voltage: [["none", "none"]], position: [["none", "none"], ["simple", "simple (friction)"], ["elevator", "elevator (friction + gravity)"]], velocity: [["none", "none"], ["simple", "simple (friction + speed)"]] };
+  const offerFeedforward = () => fill(feedforward, FEEDFORWARD[control.value].map(([value, label]) => el("option", { value }, label)));
+  control.addEventListener("change", offerFeedforward);
+  offerFeedforward();
+  const motors = el("select", {}, [1, 2, 3, 4].map((n) => el("option", {}, n)));
+  const gearRatio = el("input", { type: "text", inputmode: "decimal", value: "1" });
+  const slewRate = el("input", { type: "text", inputmode: "decimal", value: "0", title: "Slew rate limiter: the most a voltage request may change, in volts per second. 0 leaves it out." });
+  const sensorTarget = el("select", {}, mechanisms.filter((file) => file.folder !== "vision").map((file) => el("option", {}, file.group)));
+  const sensorName = el("input", { type: "text", placeholder: "BeamBreak" });
+  const sensorType = el("select", {}, el("option", { value: "digital" }, "digital (on / off)"), el("option", { value: "analog" }, "analog (a voltage)"));
+  const sensorPort = el("input", { type: "text", inputmode: "numeric", value: "0" });
+  const addSensor = el("button", { class: "btn primary", type: "button" }, "Add");
+  addSensor.addEventListener("click", async () => {
+    addSensor.disabled = true;
+    try {
+      const result = await api("/api/sensor", { subsystem: sensorTarget.value, sensor: sensorName.value, type: sensorType.value, channel: sensorPort.value });
+      created = result.output + (result.ok ? "\n\nRun ./gradlew spotlessApply build to format and check it." : "");
+    } catch (error) {
+      created = error.message;
+    }
+    await load();
+  });
+  const sensorCard = sensorTarget.children.length
+    ? el("section", { class: "card" }, el("header", {}, el("h3", {}, "Add a sensor"), el("span", {}, "runs addSensor")),
+        el("div", { class: "form" }, el("label", {}, "Mechanism", sensorTarget), el("label", {}, "Sensor name", sensorName), el("label", {}, "Type", sensorType), el("label", {}, "Port", sensorPort), addSensor),
+        el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "Digital is for limit switches and beam breaks. Analog is for sensors that report a voltage, such as a potentiometer or a distance sensor. The reading is logged with the mechanism and available in code as a method on it."))
+    : null;
+  const create = el("button", { class: "btn primary", type: "button" }, "Create");
+  create.addEventListener("click", async () => {
+    create.disabled = true;
+    output.hidden = false;
+    output.textContent = "Creating…";
+    try {
+      const result = await api("/api/mechanism", { name: name.value, motor: motor.value, control: control.value, feedforward: feedforward.value, motors: motors.value, gearRatio: gearRatio.value, slewRate: slewRate.value });
+      created = result.output + (result.ok ? "\n\nRun ./gradlew spotlessApply build to format and check it." : "");
+      await load();
+      return;
+    } catch (error) {
+      output.textContent = error.message;
+    }
+    create.disabled = false;
+  });
+
+  fill(root,
+    el("h2", {}, "Mechanisms"),
+    el("p", { class: "sub" }, "Motor settings for each mechanism, read from its constants file. Settings marked live tunable can also be changed from the dashboard while the robot runs; the rest take effect after a redeploy."),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "New mechanism"), el("span", {}, "runs newSubsystem")),
+      el("div", { class: "form" },
+        el("label", {}, "Name", name), el("label", {}, "Motor controller", motor), el("label", {}, "Control", control), el("label", {}, "Feedforward", feedforward), el("label", {}, "Motors moving together", motors), el("label", {}, "Gear ratio", gearRatio), el("label", {}, "Voltage ramp, V/s (0 = none)", slewRate), create),
+      el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "Voltage runs the motor at a set power. Position moves to a target and holds it. Velocity holds a target speed, for flywheels and rollers. Feedforward adds the voltage you already know the mechanism needs (to beat friction, hold against gravity, or keep a speed), so the PID gains only correct the remaining error."),
+      output),
+    sensorCard,
+    mechanisms.length ? mechanisms.map((file) => fileCard(file)) : el("p", { class: "empty" }, "No mechanisms yet. Create one above."),
+    others.length ? el("h3", { style: "margin-top:28px" }, "Other constants") : null,
+    others.map((file) => fileCard(file)));
+}
+
+const CURVE_FIELDS = ["DEADBAND", "TRANSLATION_EXPONENT", "ROTATION_EXPONENT", "TRANSLATION_SPEED_SCALE", "ROTATION_SPEED_SCALE"];
+
+function response(stick, deadband, exponent, scale) {
+  const magnitude = Math.abs(stick);
+  if (magnitude <= deadband) return 0;
+  const cleaned = (magnitude - deadband) / (1 - deadband);
+  return Math.min(Math.pow(cleaned, exponent), 1) * scale;
+}
+
+function renderDrive() {
+  const root = $("#page");
+  const drive = state.files.find((file) => file.className === "DriveConstants");
+  if (!drive) {
+    fill(root,el("h2", {}, "Drive"), el("p", { class: "empty" }, "DriveConstants.java was not found."));
+    return;
+  }
+  const byName = Object.fromEntries(drive.settings.map((setting) => [setting.name, setting]));
+  const missing = CURVE_FIELDS.filter((name) => !byName[name] || byName[name].kind !== "number");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 420 320");
+  const readout = el("div", { class: "readout" });
+  const value = (name) => Number(currentValue(drive, byName[name]));
+
+  const draw = () => {
+    const left = 44, top = 12, width = 360, height = 264;
+    const x = (v) => left + v * width, y = (v) => top + height - v * height;
+    const path = (exponent, scale) => {
+      let d = "";
+      for (let i = 0; i <= 120; i++) {
+        const stick = i / 120;
+        d += (i ? " L" : "M") + x(stick).toFixed(1) + "," + y(response(stick, value("DEADBAND"), exponent, scale)).toFixed(1);
+      }
+      return d;
+    };
+    let grid = "";
+    for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
+      grid += `<line x1="${x(tick)}" y1="${y(0)}" x2="${x(tick)}" y2="${y(1)}" stroke="var(--line)"/><line x1="${x(0)}" y1="${y(tick)}" x2="${x(1)}" y2="${y(tick)}" stroke="var(--line)"/>`;
+      grid += `<text x="${x(tick)}" y="${y(0) + 16}" text-anchor="middle" font-size="10" fill="var(--ink3)" font-family="var(--mono)">${tick * 100}</text><text x="${x(0) - 8}" y="${y(tick) + 3}" text-anchor="end" font-size="10" fill="var(--ink3)" font-family="var(--mono)">${tick * 100}</text>`;
+    }
+    const deadband = value("DEADBAND");
+    svg.innerHTML = grid +
+      `<rect x="${x(0)}" y="${y(1)}" width="${Math.max(0, x(deadband) - x(0))}" height="${height}" fill="var(--sunken)"/>` +
+      `<path d="M${x(0)},${y(0)} L${x(1)},${y(1)}" stroke="var(--line2)" stroke-dasharray="3 4" fill="none"/>` +
+      `<path d="${path(value("ROTATION_EXPONENT"), value("ROTATION_SPEED_SCALE"))}" stroke="var(--accent)" stroke-width="2" fill="none"/>` +
+      `<path d="${path(value("TRANSLATION_EXPONENT"), value("TRANSLATION_SPEED_SCALE"))}" stroke="var(--blue)" stroke-width="2" fill="none"/>` +
+      `<text x="${x(0.5)}" y="314" text-anchor="middle" font-size="11" fill="var(--ink2)">stick, %</text>`;
+    const at = (stick, kind) => Math.round(100 * response(stick, deadband, value(kind + "_EXPONENT"), value(kind + "_SPEED_SCALE")));
+    readout.textContent = `half stick → ${at(0.5, "TRANSLATION")}% drive speed, ${at(0.5, "ROTATION")}% turn speed · full stick → ${at(1, "TRANSLATION")}%, ${at(1, "ROTATION")}%`;
+  };
+
+  const slider = (name, label, min, max, step, note) => {
+    const setting = byName[name];
+    const range = el("input", { type: "range", min, max, step, value: currentValue(drive, setting), "aria-label": label });
+    const box = el("input", { type: "text", inputmode: "decimal", value: currentValue(drive, setting), "aria-label": label + " value" });
+    const apply = (text, from) => {
+      if (!validNumber(text, "double")) { box.classList.add("bad"); return; }
+      box.classList.remove("bad");
+      setEdit(drive, setting, text);
+      if (from !== range) range.value = text;
+      if (from !== box) box.value = text;
+      draw();
+    };
+    range.addEventListener("input", () => apply(String(Number(range.value)), range));
+    box.addEventListener("input", () => apply(box.value.trim(), box));
+    return el("div", { class: "slider" }, el("label", {}, label, el("small", {}, note)), range, box);
+  };
+
+  const curveCard = missing.length
+    ? el("section", { class: "card" }, el("h3", {}, "Joystick response"),
+        el("p", { class: "empty" }, "DriveConstants does not have " + missing.join(", ") + " yet. These settings shape how the sticks drive the robot."),
+        el("button", { class: "btn primary", type: "button", onclick: async (event) => {
+          event.target.disabled = true;
+          try { await api("/api/add", { file: drive.id, names: missing }); await load(); }
+          catch (error) { event.target.after(el("p", { class: "warn", style: "color:var(--bad);margin-top:8px" }, error.message)); event.target.disabled = false; }
+        } }, "Add them to DriveConstants"),
+        el("p", { class: "help", style: "margin-top:8px;color:var(--ink2);font-size:13px" }, "They are added with today's behaviour as the default (squared response, full speed). The drive commands must read them for the change to have an effect."))
+    : el("section", { class: "card" }, el("header", {}, el("h3", {}, "Joystick response"), el("span", {}, drive.id)),
+        el("div", { class: "curve" },
+          el("div", {}, svg, el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--blue)" }), "driving"), el("span", {}, el("i", { style: "background:var(--accent)" }), "turning"), el("span", {}, el("i", { style: "background:var(--line2)" }), "linear, for reference")), readout),
+          el("div", {},
+            slider("DEADBAND", "Deadband", 0, 0.4, 0.01, "ignored stick travel"),
+            slider("TRANSLATION_EXPONENT", "Driving curve", 1, 4, 0.1, "1 linear · 2 squared · 3 cubed"),
+            slider("TRANSLATION_SPEED_SCALE", "Driving top speed", 0.1, 1, 0.05, "fraction of maximum"),
+            slider("ROTATION_EXPONENT", "Turning curve", 1, 4, 0.1, "1 linear · 2 squared · 3 cubed"),
+            slider("ROTATION_SPEED_SCALE", "Turning top speed", 0.1, 1, 0.05, "fraction of maximum"),
+            el("p", { class: "help" }, "A higher curve gives finer control near the centre of the stick at the cost of a sharper ramp near the edge. All five are live tunable, so you can also try them from the dashboard before saving."))));
+
+  const robotFile = state.files.find((file) => file.className === "Constants");
+  const typeSetting = robotFile && robotFile.settings.find((setting) => setting.name === "TANK_DRIVE" && setting.kind === "boolean");
+  const isTank = typeSetting ? currentValue(robotFile, typeSetting) === "true" : false;
+  const choose = (tank) => { setEdit(robotFile, typeSetting, String(tank)); renderDrive(); };
+  const typeCard = typeSetting
+    ? el("section", { class: "card" }, el("header", {}, el("h3", {}, "Drivetrain type"), el("span", {}, "Constants.java · TANK_DRIVE")),
+        el("div", { class: "switch" },
+          el("button", { type: "button", "aria-pressed": String(!isTank), onclick: () => choose(false) }, "Swerve"),
+          el("button", { type: "button", "aria-pressed": String(isTank), onclick: () => choose(true) }, "Tank")),
+        el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, isTank
+          ? "Tank: two motors per side on SparkMax controllers, arcade control (left stick forward and back, right stick turns). Position tracking and vision corrections work; path-following autos and drive-to-pose are swerve only. Set the four TANK CAN IDs on the CAN IDs page."
+          : "Swerve: four modules, field-relative control, path-following autos and drive-to-pose."),
+        isTank !== (typeSetting.value === "true") ? el("p", { class: "warn", style: "color:var(--accent);font-size:13px;margin-top:4px" }, "Review and save, then redeploy, for the switch to take effect.") : null)
+    : null;
+  const folder = isTank ? "tank" : "swerve";
+  const shown = state.files.filter((file) => file.folder === folder);
+  fill(root,
+    el("h2", {}, "Drive"),
+    el("p", { class: "sub" }, "The drivetrain type, how the robot responds to the driver's sticks, and the settings behind driving."),
+    typeCard,
+    curveCard,
+    shown.map((file) => fileCard(file, (setting) => !(file === drive && CURVE_FIELDS.includes(setting.name)))));
+  if (!missing.length) draw();
+}
+
+const FIELD = { length: 16.541, width: 8.069 };
+const TAGS = [[1,11.878,7.425],[2,11.915,4.638],[3,11.312,4.39],[4,11.312,4.035],[5,11.915,3.431],[6,11.878,0.644],[7,11.953,0.644],[8,12.271,3.431],[9,12.519,3.679],[10,12.519,4.035],[11,12.271,4.638],[12,11.953,7.425],[13,16.533,7.403],[14,16.533,6.972],[15,16.533,4.324],[16,16.533,3.892],[17,4.663,0.644],[18,4.626,3.431],[19,5.229,3.679],[20,5.229,4.035],[21,4.626,4.638],[22,4.663,7.425],[23,4.588,7.425],[24,4.27,4.638],[25,4.022,4.39],[26,4.022,4.035],[27,4.27,3.431],[28,4.588,0.644],[29,0.008,0.666],[30,0.008,1.098],[31,0.008,3.746],[32,0.008,4.178]];
+const HUBS = [[4.6256, 4.0346], [11.9154, 4.0346]];
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attributes = {}, ...children) => {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attributes)) if (value != null) node.setAttribute(key, value);
+  for (const child of children.flat(3)) if (child != null && child !== false) node.append(child.nodeType ? child : String(child));
+  return node;
+};
+
+function poseNow(pose) {
+  return poseEdits[pose.id] || { x: pose.x, y: pose.y, heading: pose.heading };
+}
+
+function setPose(pose, patch) {
+  const next = { ...poseNow(pose), ...patch };
+  next.x = Math.round(Math.min(FIELD.length / 2, Math.max(-FIELD.length / 2, next.x)) * 1000) / 1000;
+  next.y = Math.round(Math.min(FIELD.width / 2, Math.max(-FIELD.width / 2, next.y)) * 1000) / 1000;
+  const same = Math.abs(next.x - pose.x) < 0.0005 && Math.abs(next.y - pose.y) < 0.0005 && (pose.heading == null || Math.abs(next.heading - pose.heading) < 0.05);
+  if (same) delete poseEdits[pose.id];
+  else poseEdits[pose.id] = next;
+  updateBar();
+}
+
+function renderField() {
+  const root = $("#page");
+  const field = state.field || { poses: [] };
+  const size = field.robotSize || 0.9;
+  const movable = field.poses.filter((pose) => !pose.fixed);
+  const fixed = field.poses.filter((pose) => pose.fixed);
+  const cornerY = (y) => FIELD.width - y;
+  const px = (x) => x + FIELD.length / 2;
+  const py = (y) => FIELD.width / 2 - y;
+  const svg = svgEl("svg", { viewBox: `-0.35 -0.35 ${FIELD.length + 0.7} ${FIELD.width + 0.7}`, role: "img", "aria-label": "Top view of the field with the poses from FieldConstants" });
+  const draw = (...nodes) => svg.append(...nodes.flat(3));
+  draw(
+    svgEl("rect", { x: 0, y: 0, width: FIELD.length, height: FIELD.width, fill: "var(--surface)", stroke: "var(--line2)", "stroke-width": 0.04 }),
+    svgEl("rect", { x: 0, y: 0, width: 4.022, height: FIELD.width, fill: "var(--blue-side)", opacity: 0.22 }),
+    svgEl("rect", { x: FIELD.length - 4.022, y: 0, width: 4.022, height: FIELD.width, fill: "var(--red-side)", opacity: 0.22 }),
+    svgEl("line", { x1: FIELD.length / 2, y1: 0, x2: FIELD.length / 2, y2: FIELD.width, stroke: "var(--line2)", "stroke-width": 0.03, "stroke-dasharray": "0.15 0.15" }),
+    HUBS.map(([x, y], i) => svgEl("rect", { x: x - 0.6035, y: cornerY(y) - 0.6035, width: 1.207, height: 1.207, fill: i ? "var(--red-side)" : "var(--blue-side)", "fill-opacity": 0.6, stroke: "var(--ink2)", "stroke-width": 0.03 }, svgEl("title", {}, i ? "Red hub" : "Blue hub"))),
+    TAGS.map(([id, x, y]) => svgEl("circle", { cx: x, cy: cornerY(y), r: 0.06, fill: "var(--ink3)" }, svgEl("title", {}, "AprilTag " + id))),
+    svgEl("text", { x: 0.15, y: 0.35, "font-size": 0.24, fill: "var(--ink3)" }, "blue alliance wall"),
+    svgEl("text", { x: FIELD.length - 0.15, y: 0.35, "font-size": 0.24, fill: "var(--ink3)", "text-anchor": "end" }, "red alliance wall"),
+    svgEl("path", { d: `M${px(0)},${py(0)} h0.9 m-0.14,-0.1 l0.14,0.1 l-0.14,0.1 M${px(0)},${py(0)} v-0.9 m-0.1,0.14 l0.1,-0.14 l0.1,0.14`, stroke: "var(--ink2)", "stroke-width": 0.04, fill: "none", "stroke-linecap": "round" }),
+    svgEl("circle", { cx: px(0), cy: py(0), r: 0.07, fill: "var(--ink2)" }, svgEl("title", {}, "Origin (0, 0): the centre of the field")),
+    svgEl("text", { x: px(1.0), y: py(-0.08), "font-size": 0.22, fill: "var(--ink2)" }, "+x"),
+    svgEl("text", { x: px(0.1), y: py(1.0), "font-size": 0.22, fill: "var(--ink2)" }, "+y"));
+
+  for (const point of fixed) {
+    svg.append(svgEl("g", { transform: `translate(${px(point.x)} ${py(point.y)})` },
+      svgEl("path", { d: "M-0.1,0 L0.1,0 M0,-0.1 L0,0.1", stroke: "var(--ink2)", "stroke-width": 0.04 }),
+      svgEl("circle", { r: 0.18, fill: "transparent" }, svgEl("title", {}, point.id + " (" + point.x.toFixed(3) + ", " + point.y.toFixed(3) + "), fixed"))));
+  }
+
+  const grid = el("div", { class: "posegrid" }, ["Pose", "x, m", "y, m", "heading, °"].map((text) => el("div", { class: "head" }, text)));
+  const views = [];
+  for (const pose of movable) {
+    const robot = svgEl("rect", { x: -size / 2, y: -size / 2, width: size, height: size, rx: 0.06, fill: "var(--blue2)", "fill-opacity": 0.25, stroke: "var(--blue)", "stroke-width": 0.04 });
+    const arrow = svgEl("path", { d: `M0,0 L${size / 2 + 0.25},0 m-0.16,-0.12 l0.16,0.12 l-0.16,0.12`, stroke: "var(--accent)", "stroke-width": 0.06, fill: "none", "stroke-linecap": "round" });
+    const turning = svgEl("g", {}, robot, arrow);
+    const label = svgEl("text", { x: 0, y: -size / 2 - 0.12, "font-size": 0.22, "text-anchor": "middle", fill: "var(--ink)" }, pose.id);
+    const group = svgEl("g", { class: "pose", tabindex: 0 }, svgEl("title", {}, "Drag to move " + pose.id), turning, svgEl("circle", { r: 0.09, fill: "var(--blue)" }), label);
+    const ghost = svgEl("rect", { x: -size / 2, y: -size / 2, width: size, height: size, rx: 0.06, fill: "none", stroke: "var(--ink3)", "stroke-width": 0.03, "stroke-dasharray": "0.1 0.1" });
+    svg.append(ghost, group);
+
+    const name = el("div", { class: "name" }, pose.id);
+    const inputs = ["x", "y", "heading"].map((key) => {
+      const input = el("input", { type: "text", inputmode: "decimal", "aria-label": pose.id + " " + key, disabled: key === "heading" && pose.heading == null, title: key === "heading" && pose.heading == null ? "This heading is computed in code" : null });
+      input.addEventListener("change", () => {
+        const number = Number(input.value);
+        if (input.value.trim() !== "" && Number.isFinite(number)) setPose(pose, { [key]: number });
+        place();
+      });
+      return input;
+    });
+    const place = () => {
+      const now = poseNow(pose);
+      const heading = now.heading == null ? 0 : now.heading;
+      group.setAttribute("transform", `translate(${px(now.x)} ${py(now.y)})`);
+      turning.setAttribute("transform", `rotate(${-heading})`);
+      ghost.setAttribute("transform", `translate(${px(-now.x)} ${py(-now.y)}) rotate(${-heading - 180})`);
+      inputs[0].value = now.x.toFixed(3);
+      inputs[1].value = now.y.toFixed(3);
+      inputs[2].value = pose.heading == null ? "in code" : String(now.heading);
+      name.classList.toggle("changed", pose.id in poseEdits);
+    };
+    let dragging = false;
+    const toField = (event) => {
+      const point = svg.createSVGPoint();
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const at = point.matrixTransform(svg.getScreenCTM().inverse());
+      return { x: Math.round((at.x - FIELD.length / 2) * 100) / 100, y: Math.round((FIELD.width / 2 - at.y) * 100) / 100 };
+    };
+    group.addEventListener("pointerdown", (event) => { dragging = true; group.setPointerCapture(event.pointerId); event.preventDefault(); });
+    group.addEventListener("pointermove", (event) => { if (dragging) { setPose(pose, toField(event)); place(); } });
+    const drop = () => { dragging = false; };
+    group.addEventListener("pointerup", drop);
+    group.addEventListener("pointercancel", drop);
+    group.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 0.1 : 0.01;
+      const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+      if (!moves[event.key]) return;
+      const now = poseNow(pose);
+      setPose(pose, { x: now.x + moves[event.key][0], y: now.y + moves[event.key][1] });
+      place();
+      event.preventDefault();
+    });
+    place();
+    views.push(place);
+    grid.append(name, ...inputs);
+  }
+
+  const newName = el("input", { type: "text", placeholder: "CLIMB_START" });
+  const message = el("p", { class: "help", style: "margin-top:8px;font-size:13px;color:var(--bad)" });
+  const add = el("button", { class: "btn primary", type: "button" }, "Add pose");
+  add.addEventListener("click", async () => {
+    if (pendingCount()) { message.textContent = "Save or discard your unsaved changes first."; return; }
+    try {
+      await api("/api/field/add", { name: newName.value, x: -6.27, y: 0 });
+      await load();
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
+
+  fill(root,
+    el("h2", {}, "Field poses"),
+    el("p", { class: "sub" }, "The poses in " + field.file + ", drawn on the 2026 field seen from above with the blue alliance wall on the left. Drag a pose to move it, or type exact numbers below. Nothing is written until you review and save."),
+    field.missing ? el("p", { class: "empty" }, "This project has no constants/FieldConstants.java.") : [
+      el("section", { class: "card" }, el("header", {}, el("h3", {}, "Field"), el("span", {}, field.file)),
+        el("div", { class: "fieldwrap" }, svg),
+        movable.length ? grid : el("p", { class: "empty" }, "No poses written as new Pose2d(x, y, heading) with plain numbers were found."),
+        el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "Positions are measured from the centre of the field: x grows to the right (towards the red wall) and y grows upwards. Poses are stored for the blue alliance. The dashed outline shows where each one lands when the code flips it for red. The arrow is the robot's front. Grey dots are AprilTags; crosses are field features from the file (hover for the name) and cannot be dragged. With a pose selected, the arrow keys nudge it by 1 cm (10 cm with Shift).")),
+      el("section", { class: "card" }, el("header", {}, el("h3", {}, "New pose"), el("span", {}, "added to " + field.file)),
+        el("div", { class: "form" }, el("label", {}, "Name", newName), add), message)]);
+}
+
+const BUTTON_LABELS = { faceDown: "A / Cross (bottom face button)", faceRight: "B / Circle (right face button)", faceLeft: "X / Square (left face button)", faceUp: "Y / Triangle (top face button)", leftBumper: "Left bumper", rightBumper: "Right bumper", leftTrigger: "Left trigger", rightTrigger: "Right trigger", dpadUp: "D-pad up", dpadDown: "D-pad down", dpadLeft: "D-pad left", dpadRight: "D-pad right", leftStick: "Left stick click", rightStick: "Right stick click", back: "Back", start: "Start", guide: "Guide" };
+const TRIGGER_LABELS = { onTrue: "when pressed", whileTrue: "while held", toggleOnTrue: "toggles on each press", onFalse: "when released", whileFalse: "while not held", toggleOnFalse: "toggles on each release" };
+const SECTION_LABELS = { bindCommon: "Every teleop mode", bindAutoMode: "Default teleop only", bindManualMode: "Manual teleop only" };
+
+function valueChoices(param, owner, robot) {
+  const values = (state.bindings || {}).values || [];
+  const supplied = /^Supplier<(.+)>$/.exec(param.type);
+  const wanted = supplied ? supplied[1] : param.type === "BooleanSupplier" ? "boolean" : param.type === "DoubleSupplier" ? "double" : null;
+  const choices = [];
+  const isPath = param.type === "String" && /path/i.test(param.name);
+  for (const value of values) {
+    let code = null;
+    if (value.robot && !robot) continue;
+    if (value.type === "path" || isPath) { if (isPath && value.type === "path") code = value.code; }
+    else if (value.type === param.type) code = value.code;
+    else if (wanted && value.type === wanted) code = value.reference || "() -> " + value.code;
+    if (code) choices.push({ code, group: value.group, import: value.import, near: !!owner && value.import.includes("." + owner + ".") });
+  }
+  return choices.sort((a, b) => Number(b.near) - Number(a.near));
+}
+
+function commandPicker(robot) {
+  const commands = (state.bindings || {}).commands || [];
+  const owners = [];
+  commands.forEach((command, index) => {
+    if ((command.params || []).some((param) => param.type === "Command")) return;
+    const owner = command.id.includes(".") ? command.id.split(".")[0] : "Built here";
+    let group = owners.find((entry) => entry.owner === owner);
+    if (!group) owners.push((group = { owner, items: [] }));
+    group.items.push(el("option", { value: index }, command.id + "(" + (command.params || []).map((param) => param.type).join(", ") + ")"));
+  });
+  const select = el("select", { "aria-label": "Command" }, owners.map((group) => el("optgroup", { label: group.owner === "Built here" ? group.owner : group.owner[0].toUpperCase() + group.owner.slice(1) }, group.items)));
+  const args = el("span", { class: "inline args" });
+  let readers = [];
+  const sync = () => {
+    const command = commands[select.value];
+    readers = [];
+    fill(args, ((command && command.params) || []).map((param) => {
+      const choices = valueChoices(param, command.id.includes(".") ? command.id.split(".")[0] : "", robot);
+      const typeFirst = /^(double|int|long|boolean|String)$/.test(param.type) && !(param.type === "String" && /path/i.test(param.name));
+      const groups = [];
+      choices.forEach((choice, index) => {
+        let group = groups.find((entry) => entry.label === choice.group);
+        if (!group) groups.push((group = { label: choice.group, items: [] }));
+        group.items.push(el("option", { value: index }, choice.code));
+      });
+      const typed = el("input", { type: "text", "aria-label": param.name + " value", placeholder: param.type + " " + param.name, hidden: choices.length > 0 && !typeFirst });
+      const pick = el("select", { "aria-label": param.name, hidden: choices.length === 0, title: param.type + " " + param.name },
+        typeFirst ? el("option", { value: "typed" }, "type a value…") : [], groups.map((group) => el("optgroup", { label: group.label }, group.items)), typeFirst ? [] : el("option", { value: "typed" }, "type a value…"));
+      pick.addEventListener("change", () => { typed.hidden = pick.value !== "typed"; });
+      readers.push(() => (choices.length && pick.value !== "typed" ? choices[pick.value] : { code: typed.value.trim(), import: "" }));
+      return [el("small", { style: "color:var(--ink3)" }, param.name), pick, typed];
+    }));
+    args.hidden = !command || !(command.params || []).length;
+  };
+  select.addEventListener("change", sync);
+  sync();
+  return { nodes: [select, args], value: () => {
+    const picked = readers.map((read) => read());
+    return { command: commands[select.value] ? commands[select.value].id : "", arguments: picked.map((choice) => choice.code).join(", "), imports: picked.map((choice) => choice.import).filter(Boolean) };
+  } };
+}
+
+function renderButtons() {
+  const root = $("#page");
+  const data = state.bindings || { bindings: [], sections: [], buttons: [], triggers: [], controllers: [] };
+  const label = (map, key) => (map[key] ? map[key] : key);
+  const rows = data.bindings.map((binding) => {
+    const remove = el("button", { class: "btn", type: "button" }, "Remove");
+    remove.addEventListener("click", async () => {
+      try {
+        await api("/api/binding/remove", { section: binding.section, text: binding.text });
+        notice = "Removed " + binding.controller + "." + binding.button + "().";
+      } catch (error) {
+        notice = error.message;
+      }
+      await load();
+    });
+    return el("tr", {}, el("td", {}, label(SECTION_LABELS, binding.section)), el("td", {}, binding.controller), el("td", {}, label(BUTTON_LABELS, binding.button)), el("td", {}, label(TRIGGER_LABELS, binding.trigger)), el("td", {}, el("code", {}, binding.command)), el("td", {}, remove));
+  });
+
+  const section = el("select", {}, data.sections.map((name) => el("option", { value: name }, label(SECTION_LABELS, name))));
+  const controller = el("select", {}, data.controllers.map((name) => el("option", {}, name)));
+  const button = el("select", {}, data.buttons.map((name) => el("option", { value: name }, label(BUTTON_LABELS, name))));
+  const trigger = el("select", {}, data.triggers.map((name) => el("option", { value: name }, label(TRIGGER_LABELS, name))));
+  const picker = commandPicker(true);
+  const clash = el("p", { class: "help", style: "margin-top:8px;font-size:13px;color:var(--bad)" });
+  const check = () => {
+    const taken = data.bindings.filter((binding) => binding.controller === controller.value && binding.button === button.value && (binding.section === section.value || binding.section === "bindCommon" || section.value === "bindCommon"));
+    clash.textContent = taken.length ? "That button already runs " + taken.map((binding) => binding.command).join(" and ") + ". Both will run." : "";
+  };
+  for (const select of [section, controller, button]) select.addEventListener("change", check);
+  check();
+  const add = el("button", { class: "btn primary", type: "button" }, "Add binding");
+  add.addEventListener("click", async () => {
+    try {
+      const result = await api("/api/binding/add", { section: section.value, controller: controller.value, button: button.value, trigger: trigger.value, ...picker.value() });
+      notice = "Added: " + result.statement + "\nRun ./gradlew spotlessApply build to format and check it.";
+    } catch (error) {
+      notice = error.message;
+    }
+    await load();
+  });
+
+  fill(root,
+    el("h2", {}, "Buttons"),
+    el("p", { class: "sub" }, "Which controller button runs which command. Each row is one line in opmodes/teleop/TeleopBindings.java; adding or removing one edits that file straight away."),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "New binding"), el("span", {}, "TeleopBindings.java")),
+      el("div", { class: "form" }, el("label", {}, "Active in", section), el("label", {}, "Controller", controller), el("label", {}, "Button", button), el("label", {}, "Runs", trigger), el("label", {}, "Command", picker.nodes[0]), el("label", { hidden: false }, "Arguments (if any)", picker.nodes[1]), add),
+      clash,
+      notice ? el("pre", { class: "out" }, notice) : null,
+      el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "\"While held\" cancels the command when the button is released; \"when pressed\" lets it run until it finishes or something else takes the mechanism. Commands that take arguments, such as a speed, show a box for them: type exactly what you would write between the brackets in Java.")),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "Current bindings"), el("span", {}, rows.length + " found")),
+      rows.length ? el("table", {}, el("thead", {}, el("tr", {}, ["Active in", "Controller", "Button", "Runs", "Command", ""].map((text) => el("th", {}, text)))), el("tbody", {}, rows)) : el("p", { class: "empty" }, "No button bindings yet."),
+      el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "Default commands (such as driving with the sticks) and triggers written by hand, like the D-pad drive, are not listed here. They stay in the Java file untouched.")));
+  notice = "";
+}
+
+function renderPaths() {
+  const root = $("#page");
+  const data = state.paths || { items: [], files: [] };
+  const waiting = data.items.filter((item) => item.used && !item.bound);
+  const rows = data.items.map((item) => {
+    const status = !item.used ? el("span", { class: "pill" }, "bound, not used by any path") : item.bound ? el("span", { class: "pill good" }, "has a command") : el("span", { class: "pill bad" }, "needs a command");
+    let action = null;
+    if (item.used && !item.bound && data.canBind) {
+      const picker = commandPicker();
+      const trigger = item.kind === "event" ? el("select", { "aria-label": "When" }, el("option", { value: "onTrue" }, "start it at the marker"), el("option", { value: "whileTrue" }, "run only inside the marker's zone")) : null;
+      const bind = el("button", { class: "btn primary", type: "button" }, "Bind");
+      bind.addEventListener("click", async () => {
+        try {
+          const result = await api("/api/event/bind", { kind: item.kind, name: item.name, trigger: trigger ? trigger.value : "onTrue", ...picker.value() });
+          notice = "Added to PathEvents.java: " + result.statement + "\nRun ./gradlew spotlessApply build to format and check it.";
+        } catch (error) {
+          notice = error.message;
+        }
+        await load();
+      });
+      action = el("div", { class: "inline" }, picker.nodes, trigger, bind);
+    }
+    return el("tr", {}, el("td", {}, el("code", {}, item.name)), el("td", {}, item.kind === "event" ? "event marker" : "named command"), el("td", {}, item.files.join(", ")), el("td", {}, status), el("td", {}, action));
+  });
+
+  fill(root,
+    el("h2", {}, "Path events"),
+    el("p", { class: "sub" }, "Event markers and named commands used by the PathPlanner files in src/main/deploy/pathplanner, checked against the code. Anything a path asks for that the code never gives a command does nothing on the robot."),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, waiting.length ? waiting.length + (waiting.length === 1 ? " name needs a command" : " names need a command") : "Nothing is waiting for a command"), el("span", {}, data.files.length + " path and auto files read")),
+      rows.length ? el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Kind", "Used in", "Status", "Bind to"].map((text) => el("th", {}, text)))), el("tbody", {}, rows)) : el("p", { class: "empty" }, "None of your paths has an event marker or a named command yet. Add event markers to a path in PathPlanner, save it, then reload this page."),
+      (data.unreadable || []).length ? el("p", { class: "warn", style: "color:var(--bad);font-size:13px" }, "Could not read: " + data.unreadable.join(", ")) : null,
+      !data.canBind && waiting.length ? el("p", { class: "warn", style: "color:var(--bad);font-size:13px" }, "commands/auto/PathEvents.java is missing, so bind these by hand.") : null,
+      notice ? el("pre", { class: "out" }, notice) : null,
+      el("p", { class: "help", style: "margin-top:12px;color:var(--ink2);font-size:13px" }, "Binding writes one line into commands/auto/PathEvents.java. An event marker fires when the robot reaches it while following the path; a named command is one that a marker or an auto file runs by name.")));
+  notice = "";
+}
+
+const LED_PATTERNS = {
+  solid: { label: "Solid colour", colors: 1 },
+  blink: { label: "Blink", colors: 1, time: "seconds per blink" },
+  breathe: { label: "Breathe (fade in and out)", colors: 1, time: "seconds per breath" },
+  chase: { label: "Chase (a streak runs along the strip)", colors: 1, time: "seconds per lap" },
+  gradient: { label: "Gradient between two colours, moving", colors: 2, time: "seconds per lap" },
+  rainbow: { label: "Rainbow, moving", colors: 0, time: "seconds per lap" },
+};
+
+function hexToRgb(hex) {
+  const value = parseInt(String(hex).slice(1), 16) || 0;
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function ledColor(pattern, colors, seconds, i, count, t) {
+  const mix = (a, b, f) => a.map((channel, k) => Math.round(channel + (b[k] - channel) * f));
+  const black = [0, 0, 0];
+  const first = hexToRgb(colors[0] || "#000000");
+  const lap = (((i / count - t / seconds) % 1) + 1) % 1;
+  switch (pattern) {
+    case "blink": return t % seconds < seconds / 2 ? first : black;
+    case "breathe": return mix(black, first, 0.5 + 0.5 * Math.cos((2 * Math.PI * t) / seconds));
+    case "chase": return lap < 1 / 3 ? mix(first, black, lap * 3) : black;
+    case "gradient": { const second = hexToRgb(colors[1] || "#000000"); return lap < 0.5 ? mix(first, second, lap * 2) : mix(second, first, (lap - 0.5) * 2); }
+    case "rainbow": { const hue = lap * 6, x = Math.round(255 * (1 - Math.abs((hue % 2) - 1))); return [[255, x, 0], [x, 255, 0], [0, 255, x], [0, x, 255], [x, 0, 255], [255, 0, x]][Math.floor(hue) % 6]; }
+    default: return first;
+  }
+}
+
+function ledStrip(read) {
+  const count = 28;
+  const dots = Array.from({ length: count }, () => el("i"));
+  ledPreviews.push({ dots, read, count });
+  return el("div", { class: "leds", role: "img", "aria-label": "Preview of the pattern" }, dots);
+}
+
+function animateLeds(now) {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const preview of ledPreviews) {
+    const { pattern, colors, seconds } = preview.read();
+    preview.dots.forEach((dot, i) => {
+      const [r, g, b] = ledColor(pattern, colors, Math.max(0.05, seconds || 1), i, preview.count, still ? 0 : now / 1000);
+      dot.style.background = `rgb(${r},${g},${b})`;
+      dot.style.boxShadow = r + g + b > 60 ? `0 0 6px rgba(${r},${g},${b},0.8)` : "none";
+    });
+  }
+  requestAnimationFrame(animateLeds);
+}
+requestAnimationFrame(animateLeds);
+
+function ruleParts(rule) {
+  const colors = rule.arguments.filter((argument) => argument.startsWith("#"));
+  const seconds = Number(rule.arguments.find((argument) => !argument.startsWith("#")) || 1);
+  return { pattern: rule.pattern, colors, seconds };
+}
+
+function renderLeds() {
+  const root = $("#page");
+  const data = state.leds || { rules: [], conditions: [] };
+  const labelOf = (id) => (data.conditions.find((condition) => condition.id === id) || { label: id }).label;
+  const change = async (action, index) => {
+    try { await api("/api/led/change", { action, index }); } catch (error) { notice = error.message; }
+    await load();
+  };
+  const rows = data.rules.map((rule, index) => {
+    const parts = ruleParts(rule);
+    return el("tr", {},
+      el("td", {}, String(index + 1)),
+      el("td", {}, rule.name),
+      el("td", {}, labelOf(rule.condition)),
+      el("td", {}, ledStrip(() => parts), el("div", { class: "name", style: "font:11px var(--mono);color:var(--ink3);margin-top:4px" }, (LED_PATTERNS[rule.pattern] || { label: rule.pattern }).label.split(" (")[0] + (parts.colors.length ? " " + parts.colors.join(" → ") : "") + (LED_PATTERNS[rule.pattern] && LED_PATTERNS[rule.pattern].time ? ", " + parts.seconds + " s" : ""))),
+      el("td", {}, el("div", { class: "inline" },
+        el("button", { class: "btn small", type: "button", disabled: index === 0, "aria-label": "Move " + rule.name + " up", onclick: () => change("up", index) }, "↑"),
+        el("button", { class: "btn small", type: "button", disabled: index === data.rules.length - 1, "aria-label": "Move " + rule.name + " down", onclick: () => change("down", index) }, "↓"),
+        el("button", { class: "btn small", type: "button", onclick: () => change("remove", index) }, "Remove"))));
+  });
+
+  const name = el("input", { type: "text", placeholder: "Shooter ready" });
+  const condition = el("select", {}, data.conditions.map((entry) => el("option", { value: entry.id }, entry.label)));
+  const pattern = el("select", {}, Object.entries(LED_PATTERNS).map(([id, spec]) => el("option", { value: id }, spec.label)));
+  const colorA = el("input", { type: "color", value: "#7fa37a", "aria-label": "Colour" });
+  const colorB = el("input", { type: "color", value: "#d9a441", "aria-label": "Second colour" });
+  const seconds = el("input", { type: "text", inputmode: "decimal", value: "1.0" });
+  const place = el("select", {}, el("option", { value: "top" }, "top (wins over the others)"), el("option", { value: "bottom" }, "bottom (only if nothing else matches)"));
+  const labelA = el("label", {}, "Colour", colorA);
+  const labelB = el("label", {}, "Second colour", colorB);
+  const timeText = el("span", {}, "Seconds");
+  const labelTime = el("label", {}, timeText, seconds);
+  const sync = () => {
+    const spec = LED_PATTERNS[pattern.value];
+    labelA.hidden = spec.colors < 1;
+    labelB.hidden = spec.colors < 2;
+    labelTime.hidden = !spec.time;
+    timeText.textContent = spec.time ? spec.time[0].toUpperCase() + spec.time.slice(1) : "Seconds";
+  };
+  pattern.addEventListener("change", sync);
+  sync();
+  const add = el("button", { class: "btn primary", type: "button" }, "Add rule");
+  add.addEventListener("click", async () => {
+    try {
+      await api("/api/led/add", { name: name.value, condition: condition.value, pattern: pattern.value, colors: [colorA.value, colorB.value], seconds: seconds.value, index: place.value === "top" ? 0 : 999 });
+      notice = "Added. Run ./gradlew spotlessApply build to format and check it.";
+    } catch (error) {
+      notice = error.message;
+    }
+    await load();
+  });
+
+  const createLeds = el("button", { class: "btn primary", type: "button" }, "Create one");
+  createLeds.addEventListener("click", async () => {
+    createLeds.disabled = true;
+    try { notice = (await api("/api/led/create")).output; } catch (error) { notice = error.message; }
+    await load();
+  });
+
+  fill(root,
+    el("h2", {}, "LEDs"),
+    el("p", { class: "sub" }, "What the LED strip shows, and when. Each rule is one line in mechanisms/leds/LedRules.java. Every loop the robot goes down the list and shows the pattern of the first rule whose state is true."),
+    !data.ready ? el("section", { class: "card" }, el("header", {}, el("h3", {}, "No LED rules yet"), el("span", {}, "mechanisms/leds")),
+      el("p", { class: "note", style: "margin-top:0" }, "This project has no mechanisms/leds/LedRules.java. Creating one adds the LED strip code (Leds, LedsConstants and LedRules with three starter rules) and wires it into Schematic and Robot. Files that already exist are left as they are."),
+      el("div", { class: "inline", style: "margin-top:12px" }, createLeds),
+      notice ? el("pre", { class: "out" }, notice) : null) : [
+      el("section", { class: "card" }, el("header", {}, el("h3", {}, "New rule"), el("span", {}, "LedRules.java")),
+        el("div", { class: "form" }, el("label", {}, "Name", name), el("label", {}, "When", condition), el("label", {}, "Show", pattern), labelA, labelB, labelTime, el("label", {}, "Add at the", place), add),
+        el("div", { style: "margin-top:14px" }, ledStrip(() => ({ pattern: pattern.value, colors: [colorA.value, colorB.value], seconds: Number(seconds.value) || 1 }))),
+        notice ? el("pre", { class: "out" }, notice) : null,
+        el("p", { class: "note" }, "The states come from the code: the robot's mode, plus every yes/no reading a mechanism offers, such as \"reached its requested state\". Add a public boolean method to a mechanism and it appears in this list.")),
+      el("section", { class: "card" }, el("header", {}, el("h3", {}, "Rules, highest priority first"), el("span", {}, rows.length + " rules")),
+        rows.length ? el("table", {}, el("thead", {}, el("tr", {}, ["", "Name", "When", "Shows", ""].map((text) => el("th", {}, text)))), el("tbody", {}, rows)) : el("p", { class: "empty" }, "No rules yet, so the strip stays off."),
+        el("p", { class: "note" }, "If no rule matches, the strip is off. Keep an \"Always\" rule at the bottom as the resting pattern. The preview shows 28 LEDs; the real strip has " + data.length + " (LENGTH in LedsConstants).")),
+      el("section", { class: "card startclosed" }, el("header", {}, el("h3", {}, "How addressable LEDs work"), el("span", {}, "background")),
+        el("p", { class: "note" }, "An addressable strip (WS2812B, often sold as NeoPixel) has a tiny chip inside every LED. Power and ground run the length of the strip, and a single data wire passes from each LED to the next."),
+        el("p", { class: "note" }, "The robot sends one long burst of data: 24 bits per LED, 8 each for green, red and blue brightness. The first LED keeps the first 24 bits and passes everything after them down the wire; the second keeps the next 24, and so on. So an LED's address is simply its position in the chain. A short pause in the data tells every LED to show its new colour at once."),
+        el("p", { class: "note" }, "The code keeps a list of colours, one per LED, fills it from the active pattern every 20 ms and sends the whole list. Moving patterns are the same list recalculated from the clock each time."),
+        el("p", { class: "note" }, "Wiring: data goes to the port named LED_PORT in Schematic.java. Power the strip from a regulated 5 V supply, not from the signal port, and join its ground to the robot's. Each LED can draw up to about 60 mA at full white, so 60 LEDs can pull over 3 A; BRIGHTNESS_PERCENT in LedsConstants keeps that down. If red and green look swapped, the strip uses a different colour order."))]);
+  notice = "";
+}
+
+const GROUP_LABELS = {
+  sequence: "Sequence: one after another",
+  parallel: "Parallel: all at once, done when every step is done",
+  race: "Race: all at once, stop when the first one finishes",
+  deadline: "Deadline: all at once, stop when the top step finishes",
+  ready: "When ready: hold the top step, run the rest once it gets there",
+};
+const validSeconds = (text) => /^\d{1,3}(\.\d{1,3})?$/.test(String(text).trim()) && Number(text) > 0;
+
+function mechanismsUsed(node) {
+  if (node.kind === "command") return node.command.includes(".") ? [node.command.split(".")[0]] : [];
+  if (node.kind === "group") return node.children.flatMap(mechanismsUsed);
+  return [];
+}
+
+function builderNode(node, parent, index) {
+  const moveBy = (by) => { const [item] = parent.children.splice(index, 1); parent.children.splice(index + by, 0, item); render(); };
+  const controls = parent ? [
+    el("button", { class: "btn small", type: "button", disabled: index === 0, "aria-label": "Move up", onclick: () => moveBy(-1) }, "↑"),
+    el("button", { class: "btn small", type: "button", disabled: index === parent.children.length - 1, "aria-label": "Move down", onclick: () => moveBy(1) }, "↓"),
+    el("button", { class: "btn small", type: "button", onclick: () => { parent.children.splice(index, 1); render(); } }, "Remove")] : [];
+  const limit = () => {
+    const input = el("input", { type: "text", class: "secs", inputmode: "decimal", value: node.timeout || "", placeholder: "none", "aria-label": "Time limit in seconds" });
+    input.addEventListener("change", () => { const text = input.value.trim(); node.timeout = text === "" || validSeconds(text) ? text : ""; render(); });
+    return [el("small", {}, "give up after"), input, el("small", {}, "s")];
+  };
+  if (node.kind === "wait") return el("div", { class: "leaf" }, el("code", {}, "wait " + node.seconds + " s"), controls);
+  if (node.kind === "command") return el("div", { class: "leaf" }, el("code", {}, node.command + "(" + (node.arguments || "") + ")"), limit(), controls);
+
+  const type = el("select", { "aria-label": "How these steps run" }, Object.entries(GROUP_LABELS).map(([id, label]) => el("option", { value: id, selected: node.type === id }, label)));
+  type.addEventListener("change", () => { node.type = type.value; render(); });
+  const picker = commandPicker();
+  const addCommand = el("button", { class: "btn small", type: "button" }, "Add command");
+  addCommand.addEventListener("click", () => { const value = picker.value(); if (value.command) { node.children.push({ kind: "command", timeout: "", ...value }); render(); } });
+  const wait = el("input", { type: "text", class: "secs", inputmode: "decimal", value: "0.5", "aria-label": "Seconds to wait" });
+  const addWait = el("button", { class: "btn small", type: "button" }, "Add wait");
+  addWait.addEventListener("click", () => { if (validSeconds(wait.value)) { node.children.push({ kind: "wait", seconds: wait.value.trim() }); render(); } });
+  const inner = el("select", { "aria-label": "Kind of group to add" }, Object.keys(GROUP_LABELS).map((id) => el("option", { value: id }, id)));
+  const addGroup = el("button", { class: "btn small", type: "button" }, "Add group");
+  addGroup.addEventListener("click", () => { node.children.push({ kind: "group", type: inner.value, timeout: "", children: [] }); render(); });
+
+  const used = node.children.map(mechanismsUsed);
+  const shared = node.type === "sequence" ? [] : [...new Set(used.flatMap((list, i) => list.filter((owner) => used.some((other, j) => j !== i && other.includes(owner)))))];
+  return el("div", { class: "tree " + node.type },
+    el("div", { class: "head" }, type, limit(), controls),
+    node.children.length ? node.children.map((child, i) => builderNode(child, node, i)) : el("small", {}, "Empty. Add at least two steps."),
+    node.children.length === 1 ? el("small", {}, "One more step needed.") : null,
+    shared.length ? el("p", { class: "note", style: "color:var(--bad);margin-top:6px" }, "Steps here use " + shared.join(" and ") + " at the same time. A mechanism runs one command at once, so one of them will be cancelled.") : null,
+    el("div", { class: "add" }, picker.nodes, addCommand, wait, addWait, inner, addGroup));
+}
+
+function renderBuilder() {
+  const root = $("#page");
+  const data = state.builder || { built: [] };
+  const commands = (state.bindings || {}).commands || [];
+  const name = el("input", { type: "text", placeholder: "scoreHigh", value: builder.name });
+  const code = el("pre", { class: "out" }, "…");
+  const create = el("button", { class: "btn primary", type: "button", disabled: true }, "Write to CommandFactory");
+  const preview = async () => {
+    try {
+      const result = await api("/api/command/preview", { name: builder.name || "myCommand", root: builder.root });
+      code.textContent = result.code;
+      create.disabled = !result.ok || !builder.name.trim();
+    } catch (error) {
+      code.textContent = error.message;
+    }
+  };
+  name.addEventListener("input", () => { builder.name = name.value; preview(); });
+  create.addEventListener("click", async () => {
+    try {
+      const result = await api("/api/command/create", { name: builder.name, root: builder.root });
+      notice = "Added commands." + result.name + "(). It now appears in the Buttons and Path events pages, and here as a step.\nRun ./gradlew spotlessApply build to format and check it.";
+      builder.name = "";
+      builder.root = { kind: "group", type: "sequence", timeout: "", children: [] };
+    } catch (error) {
+      notice = error.message;
+    }
+    await load();
+  });
+  const rows = data.built.map((command) => {
+    const remove = el("button", { class: "btn small", type: "button" }, "Remove");
+    remove.addEventListener("click", async () => {
+      try { await api("/api/command/remove", { name: command.name }); notice = "Removed " + command.name + "(). If a button or path event used it, the build will now point at that line."; } catch (error) { notice = error.message; }
+      await load();
+    });
+    return el("tr", {}, el("td", {}, el("code", {}, command.name + "()")), el("td", {}, el("code", { style: "white-space:normal" }, command.code)), el("td", {}, remove));
+  });
+  const owners = {};
+  for (const command of commands) (owners[command.id.includes(".") ? command.id.split(".")[0] : "built here"] ||= []).push(command);
+  preview();
+
+  fill(root,
+    el("h2", {}, "Command builder"),
+    el("p", { class: "sub" }, "Build a new command out of the ones each subsystem already offers. The list is read from commands/CommandFactory.java and the subsystem files it points to; the result is written back into CommandFactory as a new method."),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "New command"), el("span", {}, "CommandFactory.java")),
+      el("div", { class: "form", style: "max-width:320px" }, el("label", {}, "Name", name)),
+      builderNode(builder.root, null, 0),
+      code,
+      el("div", { class: "inline", style: "margin-top:12px" }, create),
+      notice ? el("pre", { class: "out" }, notice) : null),
+    el("section", { class: "card startclosed" }, el("header", {}, el("h3", {}, "The tools"), el("span", {}, "what each one does")),
+      el("p", { class: "note" }, "Sequence runs its steps one after another. A step that never finishes on its own, such as holding a motor running, blocks everything after it, so give it a time limit or put it in a group below."),
+      el("p", { class: "note" }, "Parallel starts every step together and is done when all of them are done."),
+      el("p", { class: "note" }, "Race starts every step together and stops them all as soon as any one finishes. Use it with a wait to mean \"do this for at most N seconds\"."),
+      el("p", { class: "note" }, "Deadline starts every step together and stops them all when the top step finishes. Use it for \"run the intake while the drive follows this path\"."),
+      el("p", { class: "note" }, "Wait pauses for a time. \"Give up after\" puts a time limit on one step or on a whole group. Groups can go inside groups, so a sequence can contain a parallel step, and so on."),
+      el("p", { class: "note" }, "When ready is the packaged version of \"spin up, then feed\". The top step is a subsystem command that holds something (a shooter speed, an arm position). It keeps running while the builder waits for that subsystem to get there, then the remaining steps run in order. When they finish, or the whole thing is cancelled, the hold is let go. In code it is one call: shooter.whenReady(shooter.spinVelocity(18.0), floor.run())."),
+      el("p", { class: "note" }, "untilAtRequestedState() is the \"wait until it gets there\" step. It does not move anything and does not take over the subsystem; it only finishes once that subsystem reports it reached what was last asked of it. It has to run next to a command that keeps asking, so put the holding command and a sequence side by side in a Deadline or Race group: the sequence waits with untilAtRequestedState() and then does the next thing. Straight after a command that has already ended it is no use, because the subsystem has gone back to idle and \"reached idle\" is true almost at once."),
+      el("p", { class: "note" }, "When a command needs a value, the builder lists every constant and every public static method in the robot code that gives that kind of value, the subsystem's own constants first. Pick \"type a value\" to enter anything else.")),
+    el("section", { class: "card startclosed" }, el("header", {}, el("h3", {}, "Commands from each subsystem"), el("span", {}, commands.length + " found")),
+      el("div", { class: "cmdlist" }, Object.entries(owners).map(([owner, list]) => el("div", {}, el("h4", {}, owner[0].toUpperCase() + owner.slice(1)), list.map((command) => el("code", {}, (command.id.includes(".") ? command.id.split(".")[1] : command.id) + "(" + command.parameters + ")"))))),
+      el("p", { class: "note" }, "Add a public Command method to a subsystem's Commands class and it appears here, in the builder and on the Buttons page.")),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "Built commands"), el("span", {}, rows.length + " in CommandFactory")),
+      rows.length ? el("table", {}, el("thead", {}, el("tr", {}, ["Name", "What it runs", ""].map((text) => el("th", {}, text)))), el("tbody", {}, rows)) : el("p", { class: "empty" }, "Nothing built yet.")));
+  notice = "";
+}
+
+function canValue(device, column) {
+  return canEdits[device.name] ? canEdits[device.name][column] : String(device.ids[column]);
+}
+
+function renderCan() {
+  const root = $("#page");
+  const body = el("tbody");
+  const cells = [];
+  const check = () => {
+    state.robots.forEach((robot, column) => {
+      const seen = {};
+      for (const device of state.canIds) {
+        const id = Number(canValue(device, column));
+        if (id > 0) (seen[id] = seen[id] || []).push(device.name);
+      }
+      for (const cell of cells.filter((c) => c.column === column)) {
+        const id = Number(canValue(cell.device, column));
+        const others = (seen[id] || []).filter((name) => name !== cell.device.name);
+        cell.note.textContent = id > 0 && others.length ? "same as " + others.join(", ") : "";
+        cell.input.classList.toggle("bad", (id > 0 && others.length > 0) || !/^\d{1,2}$/.test(cell.input.value.trim()) || id > 62);
+      }
+    });
+  };
+  for (const device of state.canIds) {
+    const row = el("tr", {}, el("td", { class: "mono" }, device.name));
+    state.robots.forEach((robot, column) => {
+      const input = el("input", { type: "text", inputmode: "numeric", value: canValue(device, column), "aria-label": device.name + " on " + robot });
+      const note = el("div", { class: "dup" });
+      input.addEventListener("input", () => {
+        const values = state.robots.map((_, i) => canValue(device, i));
+        values[column] = input.value.trim();
+        if (values.every((v, i) => v === String(device.ids[i]))) delete canEdits[device.name];
+        else canEdits[device.name] = values;
+        updateBar();
+        check();
+      });
+      cells.push({ device, column, input, note });
+      row.append(el("td", {}, input, note));
+    });
+    body.append(row);
+  }
+  fill(root,
+    el("h2", {}, "CAN IDs"),
+    el("p", { class: "sub" }, "Every device's CAN ID on each robot, from Schematic.java. 0 means that robot does not have the device. Two devices with the same ID on one robot are flagged. That is only safe when they are different kinds of device (a motor controller and an encoder, say); two of the same kind would conflict."),
+    el("section", { class: "card" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Device"), state.robots.map((robot) => el("th", { class: "mono" }, robot)))), body)));
+  check();
+}
+
+const nt = { socket: null, topics: {}, byName: {}, values: {}, offset: 0, pubuid: 1, published: {}, status: "not connected", host: localStorage.getItem("studioHost") || "localhost" };
+
+function unpack(view, at) {
+  const byte = view.getUint8(at);
+  if (byte <= 0x7f) return [byte, at + 1];
+  if (byte >= 0xe0) return [byte - 256, at + 1];
+  if (byte >= 0xa0 && byte <= 0xbf) return text(view, at + 1, byte & 0x1f);
+  if (byte >= 0x90 && byte <= 0x9f) return list(view, at + 1, byte & 0x0f);
+  switch (byte) {
+    case 0xc0: return [null, at + 1];
+    case 0xc2: return [false, at + 1];
+    case 0xc3: return [true, at + 1];
+    case 0xc4: return [null, at + 2 + view.getUint8(at + 1)];
+    case 0xc5: return [null, at + 3 + view.getUint16(at + 1)];
+    case 0xc6: return [null, at + 5 + view.getUint32(at + 1)];
+    case 0xca: return [view.getFloat32(at + 1), at + 5];
+    case 0xcb: return [view.getFloat64(at + 1), at + 9];
+    case 0xcc: return [view.getUint8(at + 1), at + 2];
+    case 0xcd: return [view.getUint16(at + 1), at + 3];
+    case 0xce: return [view.getUint32(at + 1), at + 5];
+    case 0xcf: return [Number(view.getBigUint64(at + 1)), at + 9];
+    case 0xd0: return [view.getInt8(at + 1), at + 2];
+    case 0xd1: return [view.getInt16(at + 1), at + 3];
+    case 0xd2: return [view.getInt32(at + 1), at + 5];
+    case 0xd3: return [Number(view.getBigInt64(at + 1)), at + 9];
+    case 0xd9: return text(view, at + 2, view.getUint8(at + 1));
+    case 0xda: return text(view, at + 3, view.getUint16(at + 1));
+    case 0xdb: return text(view, at + 5, view.getUint32(at + 1));
+    case 0xdc: return list(view, at + 3, view.getUint16(at + 1));
+    case 0xdd: return list(view, at + 5, view.getUint32(at + 1));
+    default: throw new Error("Unsupported value in the robot's data");
+  }
+}
+function text(view, at, length) {
+  return [new TextDecoder().decode(new Uint8Array(view.buffer, view.byteOffset + at, length)), at + length];
+}
+function list(view, at, length) {
+  const items = [];
+  for (let i = 0; i < length; i++) { const [item, next] = unpack(view, at); items.push(item); at = next; }
+  return [items, at];
+}
+function packInt(bytes, number) {
+  if (number >= 0 && number < 128) { bytes.push(number); return; }
+  if (number < 0 && number >= -32) { bytes.push(256 + number); return; }
+  const buffer = new DataView(new ArrayBuffer(8));
+  if (number >= 0) { buffer.setBigUint64(0, BigInt(Math.round(number))); bytes.push(0xcf); }
+  else { buffer.setBigInt64(0, BigInt(Math.round(number))); bytes.push(0xd3); }
+  for (let i = 0; i < 8; i++) bytes.push(buffer.getUint8(i));
+}
+function packMessage(id, time, type, value) {
+  const bytes = [0x94];
+  packInt(bytes, id); packInt(bytes, time); packInt(bytes, type);
+  if (type === 0) bytes.push(value ? 0xc3 : 0xc2);
+  else if (type === 2) packInt(bytes, Math.round(value));
+  else { const buffer = new DataView(new ArrayBuffer(8)); buffer.setFloat64(0, Number(value)); bytes.push(0xcb); for (let i = 0; i < 8; i++) bytes.push(buffer.getUint8(i)); }
+  return new Uint8Array(bytes);
+}
+const TYPE_CODES = { boolean: 0, double: 1, int: 2, float: 3 };
+const localMicros = () => Math.round(performance.now() * 1000);
+
+function ntConnect() {
+  ntDisconnect();
+  localStorage.setItem("studioHost", nt.host);
+  nt.status = "connecting…";
+  let socket;
+  try {
+    socket = new WebSocket(`ws://${nt.host}:5810/nt/robot-studio`, ["v4.1.networktables.first.wpi.edu", "networktables.first.wpi.edu"]);
+  } catch (error) {
+    nt.status = "that address is not valid";
+    if (page === "live") renderLive();
+    return;
+  }
+  socket.binaryType = "arraybuffer";
+  nt.socket = socket;
+  socket.onopen = () => {
+    nt.status = "connected to " + nt.host;
+    socket.send(packMessage(-1, 0, 2, localMicros()));
+    socket.send(JSON.stringify([{ method: "subscribe", params: { topics: ["/Tuning/"], subuid: 1, options: { prefix: true } } }]));
+    if (page === "live") renderLive();
+  };
+  socket.onclose = () => {
+    if (nt.socket !== socket) return;
+    nt.socket = null;
+    nt.status = nt.status.startsWith("connected") ? "connection lost" : "could not reach " + nt.host + " (is the robot or simulator running?)";
+    if (page === "live") renderLive();
+  };
+  socket.onmessage = (event) => {
+    if (typeof event.data === "string") {
+      for (const message of JSON.parse(event.data)) {
+        if (message.method === "announce") { nt.topics[message.params.id] = message.params; nt.byName[message.params.name] = message.params; }
+        if (message.method === "unannounce") { delete nt.topics[message.params.id]; delete nt.byName[message.params.name]; delete nt.values[message.params.name]; }
+      }
+    } else {
+      const view = new DataView(event.data);
+      let at = 0;
+      while (at < view.byteLength) {
+        const [message, next] = unpack(view, at);
+        at = next;
+        const [id, time, , value] = message;
+        if (id === -1) { const now = localMicros(); nt.offset = time + (now - value) / 2 - now; }
+        else if (nt.topics[id]) nt.values[nt.topics[id].name] = value;
+      }
+    }
+    if (page === "live") scheduleLive();
+  };
+}
+function ntDisconnect() {
+  const socket = nt.socket;
+  nt.socket = null;
+  if (socket) socket.close();
+  Object.assign(nt, { topics: {}, byName: {}, values: {}, published: {}, status: "not connected" });
+}
+function ntSet(name, value) {
+  const topic = nt.byName[name];
+  if (!topic || !nt.socket || !(topic.type in TYPE_CODES)) return;
+  if (!nt.published[name]) {
+    nt.published[name] = nt.pubuid++;
+    nt.socket.send(JSON.stringify([{ method: "publish", params: { name, pubuid: nt.published[name], type: topic.type, properties: {} } }]));
+  }
+  nt.socket.send(packMessage(nt.published[name], localMicros() + Math.round(nt.offset), TYPE_CODES[topic.type], value));
+  nt.values[name] = value;
+  setTimeout(() => { if (page === "live") renderLive(); }, 0);
+}
+
+function tidy(value) {
+  if (typeof value === "boolean") return String(value);
+  return String(Number(Number(value).toFixed(6)));
+}
+function liveRows() {
+  const rows = [];
+  for (const file of state.files) {
+    for (const setting of file.settings) {
+      if (!setting.live || setting.kind === "code") continue;
+      const base = "/Tuning/" + file.group + "/" + setting.name;
+      const key = Object.keys(nt.values).find((name) => name === base || name.startsWith(base + " ("));
+      rows.push({ file, setting, key, live: key ? nt.values[key] : undefined });
+    }
+  }
+  return rows;
+}
+function differs(row) {
+  if (row.live === undefined) return false;
+  return row.setting.kind === "boolean" ? String(row.live) !== row.setting.value : Math.abs(Number(row.live) - Number(row.setting.value)) > 1e-9;
+}
+let liveTimer = null;
+function scheduleLive() {
+  if (liveTimer || document.activeElement?.dataset?.liveInput) return;
+  liveTimer = setTimeout(() => { liveTimer = null; if (page === "live" && !document.activeElement?.dataset?.liveInput) renderLive(); }, 250);
+}
+
+function renderLive() {
+  const root = $("#page");
+  const rows = liveRows();
+  const changed = rows.filter(differs);
+  const host = el("input", { type: "text", value: nt.host, "aria-label": "Robot address", placeholder: "localhost" });
+  host.addEventListener("input", () => { nt.host = host.value.trim(); });
+  const connected = !!nt.socket && nt.status.startsWith("connected");
+  const body = el("tbody");
+  for (const row of rows) {
+    const cell = el("td", {});
+    if (row.key && row.setting.kind === "boolean") {
+      cell.append(el("div", { class: "switch" }, ["false", "true"].map((text) => el("button", { type: "button", "aria-pressed": String(String(row.live) === text), onclick: () => ntSet(row.key, text === "true") }, text))));
+    } else if (row.key) {
+      const input = el("input", { type: "text", inputmode: "decimal", value: tidy(row.live), "data-live-input": "1", "aria-label": "Live value of " + row.setting.name });
+      const send = () => { if (validNumber(input.value.trim(), "double")) ntSet(row.key, Number(input.value.trim())); };
+      input.addEventListener("change", send);
+      input.addEventListener("keydown", (event) => { if (event.key === "Enter") { send(); input.blur(); } });
+      cell.append(input);
+    } else {
+      cell.append(el("span", { class: "status" }, connected ? "not published" : "–"));
+    }
+    body.append(el("tr", {}, el("td", {}, el("div", {}, humanize(row.setting.name)), el("div", { class: "name", style: "font:11px var(--mono);color:var(--ink3)" }, file_label(row))), el("td", { class: "mono" }, row.setting.value + (row.setting.unit ? " " + row.setting.unit.toLowerCase() : "")), cell, el("td", { class: "mono", style: differs(row) ? "color:var(--accent)" : "color:var(--ink3)" }, differs(row) ? "differs" : row.key ? "same" : "")));
+  }
+  const save = el("button", { class: "btn primary", type: "button", disabled: !changed.length }, changed.length ? `Save ${changed.length} live value${changed.length === 1 ? "" : "s"} to code` : "Nothing to save");
+  save.addEventListener("click", () => {
+    for (const row of changed) setEdit(row.file, row.setting, tidy(row.live));
+    review();
+  });
+  fill(root,
+    el("h2", {}, "Live tuning"),
+    el("p", { class: "sub" }, "Connect to the running robot or simulator, change tunable values while it runs, then write the values you like back into the code. Without this step, a value tuned on the dashboard is lost at the next restart."),
+    el("section", { class: "card" }, el("div", { class: "conn" }, host,
+      el("button", { class: "btn", type: "button", onclick: () => { nt.host = host.value.trim() || "localhost"; ntConnect(); renderLive(); } }, connected ? "Reconnect" : "Connect"),
+      el("span", { class: "status " + (connected ? "on" : nt.status === "not connected" || nt.status.startsWith("connecting") ? "" : "off") }, nt.status)),
+      el("p", { class: "help", style: "margin-top:8px" }, "Use localhost for the simulator. For the robot, use its address on the robot network. The robot code must be running with tuning mode on.")),
+    el("section", { class: "card" }, el("header", {}, el("h3", {}, "Tunable values"), save),
+      rows.length ? el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Setting"), el("th", {}, "In code"), el("th", {}, "On the robot now"), el("th", {}, ""))), body) : el("p", { class: "empty" }, "No tunable settings found.")));
+}
+function file_label(row) {
+  return row.file.group + " · " + row.setting.name;
+}
+
+async function review() {
+  const dialog = $("#dialog");
+  const requests = [];
+  for (const [file, changes] of Object.entries(edits)) requests.push(["/api/save", { file, changes }]);
+  if (Object.keys(canEdits).length) requests.push(["/api/can", { changes: canEdits }]);
+  if (Object.keys(poseEdits).length) requests.push(["/api/field", { changes: poseEdits }]);
+  const blocks = [];
+  let total = 0;
+  try {
+    for (const [path, body] of requests) {
+      const preview = await api(path, { ...body, apply: false });
+      total += preview.diff.length;
+      blocks.push(el("div", { class: "diff" }, el("p", { class: "file" }, preview.file), preview.diff.map((line) => [el("p", { class: "del" }, "- " + line.before), el("p", { class: "add" }, "+ " + line.after)])));
+    }
+  } catch (error) {
+    fill(dialog,el("h3", {}, "That cannot be saved"), el("p", {}, error.message), el("div", { class: "actions" }, el("button", { class: "btn", onclick: () => dialog.close() }, "Back")));
+    dialog.showModal();
+    return;
+  }
+  const confirm = el("button", { class: "btn primary", disabled: total === 0 }, "Save to files");
+  confirm.addEventListener("click", async () => {
+    confirm.disabled = true;
+    try {
+      for (const [path, body] of requests) await api(path, { ...body, apply: true });
+      for (const key of Object.keys(edits)) delete edits[key];
+      for (const key of Object.keys(canEdits)) delete canEdits[key];
+      for (const key of Object.keys(poseEdits)) delete poseEdits[key];
+      dialog.close();
+      await load();
+    } catch (error) {
+      dialog.append(el("p", { class: "warn", style: "color:var(--bad)" }, error.message));
+      confirm.disabled = false;
+    }
+  });
+  fill(dialog,
+    el("h3", {}, total ? `${total} line${total === 1 ? "" : "s"} will change` : "No changes to save"),
+    blocks,
+    el("p", { class: "help", style: "color:var(--ink2);font-size:13px" }, "Settings marked needs redeploy take effect the next time the code is deployed."),
+    el("div", { class: "actions" }, el("button", { class: "btn", onclick: () => dialog.close() }, "Back"), confirm));
+  dialog.showModal();
+}
+
+function foldCards() {
+  for (const card of document.querySelectorAll("#page .card")) {
+    const header = card.querySelector(":scope > header");
+    const title = header && header.querySelector("h3");
+    if (!title) continue;
+    const key = page + ":" + title.textContent;
+    const closed = key in folds ? folds[key] : card.classList.contains("file") || card.classList.contains("startclosed");
+    const apply = (value) => { card.classList.toggle("closed", value); title.setAttribute("aria-expanded", String(!value)); };
+    apply(closed);
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    const toggle = () => { folds[key] = !card.classList.contains("closed"); apply(folds[key]); saveFolds(); };
+    header.addEventListener("click", toggle);
+    title.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); } });
+  }
+}
+
+function render() {
+  for (const button of document.querySelectorAll("nav button[data-page]")) {
+    if (button.dataset.page === page) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  ledPreviews = [];
+  ({ mechanisms: renderMechanisms, drive: renderDrive, can: renderCan, live: renderLive, field: renderField, buttons: renderButtons, paths: renderPaths, leds: renderLeds, builder: renderBuilder }[page] || renderMechanisms)();
+  foldCards();
+  updateBar();
+}
+
+async function load() {
+  try {
+    state = await api("/api/state");
+    const waiting = ((state.paths || {}).items || []).filter((item) => item.used && !item.bound).length;
+    $("#pathCount").textContent = waiting ? waiting : "";
+    render();
+  } catch (error) {
+    fill($("#page"),el("h2", {}, "Robot Studio"), el("p", { class: "empty" }, error.message));
+  }
+}
+
+for (const button of document.querySelectorAll("nav button[data-page]")) {
+  button.addEventListener("click", () => { page = button.dataset.page; location.hash = page; render(); });
+}
+for (const group of document.querySelectorAll("nav .group")) {
+  const key = "nav:" + group.dataset.group;
+  group.classList.toggle("closed", !!folds[key]);
+  const folder = group.querySelector("button.folder");
+  folder.setAttribute("aria-expanded", String(!folds[key]));
+  folder.addEventListener("click", () => {
+    folds[key] = !group.classList.contains("closed");
+    group.classList.toggle("closed", folds[key]);
+    folder.setAttribute("aria-expanded", String(!folds[key]));
+    saveFolds();
+  });
+}
+$("#discard").addEventListener("click", () => {
+  for (const key of Object.keys(edits)) delete edits[key];
+  for (const key of Object.keys(canEdits)) delete canEdits[key];
+  for (const key of Object.keys(poseEdits)) delete poseEdits[key];
+  render();
+});
+$("#review").addEventListener("click", review);
+window.addEventListener("hashchange", () => { const wanted = location.hash.slice(1); if (wanted && wanted !== page) { page = wanted; render(); } });
+window.addEventListener("beforeunload", (event) => { if (pendingCount()) event.preventDefault(); });
+load();
+</script>
+</body>
+</html>
