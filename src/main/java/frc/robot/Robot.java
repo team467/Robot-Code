@@ -388,7 +388,7 @@ public class Robot extends OpModeRobot {
   private void zoneBasedShooter() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    RobotState.isShoot()erSetpoint = switch (getCurrentZone()) {
+    RobotState.shooterSetpoint = switch (getCurrentZone()) {
       case NONE -> RPM.zero();
       case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
       case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
@@ -409,7 +409,7 @@ public class Robot extends OpModeRobot {
               .getDistance(drive.getPose().getTranslation())));
     };
 
-    RobotState.isShoot() = true;
+    RobotState.shoot = true;
   }
 
   private Command zoneBasedAim() {
@@ -450,58 +450,58 @@ public class Robot extends OpModeRobot {
   }
 
   public void stopOuttake() {
-    RobotState.isOuttake() = false;
+    RobotState.outtake = false;
   }
 
   public void outtake() {
-    RobotState.isOuttake() = true;
-    RobotState.isIntake() = false;
-    RobotState.isIntakeRetract() = false;
-    RobotState.isShoot() = false;
+    RobotState.outtake = true;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
+    RobotState.shoot = false;
   }
 
   public void intake() {
-    RobotState.isOuttake() = false;
-    RobotState.isIntake() = true;
-    RobotState.isIntakeRetract() = false;
+    RobotState.outtake = false;
+    RobotState.intake = true;
+    RobotState.intakeRetract = false;
   }
 
   public void stopIntaking() {
-    RobotState.isIntake() = false;
+    RobotState.intake = false;
   }
 
   public void shoot() {
-    RobotState.isOuttake() = false;
-    RobotState.isIntake() = false;
-    RobotState.isIntakeRetract() = false;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
     Scheduler.getDefault().schedule(zoneBasedAim());
     zoneBasedShooter();
   }
 
   public void stopShooting() {
-    RobotState.isShoot() = false;
+    RobotState.shoot = false;
   }
 
   public void shootManual() {
-    RobotState.isOuttake() = false;
-    RobotState.isIntake() = false;
-    RobotState.isIntakeRetract() = false;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = false;
     spinUpShooterHub();
   }
 
   private void spinUpShooterHub() {
-    RobotState.isShoot() = true;
-    RobotState.isShoot()erSetpoint = CLOSE_HUB_SHOOTER_RPM;
+    RobotState.shoot = true;
+    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
   }
 
   public void retractIntake() {
-    RobotState.isOuttake() = false;
-    RobotState.isIntake() = false;
-    RobotState.isIntakeRetract() = true;
+    RobotState.outtake = false;
+    RobotState.intake = false;
+    RobotState.intakeRetract = true;
   }
 
   public void stopRetractingIntake() {
-    RobotState.isIntakeRetract() = false;
+    RobotState.intakeRetract = false;
   }
 
   public void driveToHub() {
