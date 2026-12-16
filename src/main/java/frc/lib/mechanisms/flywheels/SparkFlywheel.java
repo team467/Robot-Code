@@ -21,9 +21,8 @@ public class SparkFlywheel implements ReversibleFlywheel, Mechanism {
   private final SparkMax spark;
   private Voltage runVolts;
 
-  public SparkFlywheel(CANPort canPort, int port, boolean invert,
-      Voltage voltage,
-      Current currentLimit) {
+  public SparkFlywheel(
+      CANPort canPort, int port, boolean invert, Voltage voltage, Current currentLimit) {
     spark = new SparkMax(canPort, port, MotorType.kBrushless);
 
     SparkMaxConfig config = new SparkMaxConfig();
@@ -44,7 +43,10 @@ public class SparkFlywheel implements ReversibleFlywheel, Mechanism {
 
   public void reconfigure(boolean invert, Voltage voltage, Current currentLimit) {
     SparkMaxConfig config = new SparkMaxConfig();
-    config.inverted(invert).voltageCompensation(12).idleMode(IdleMode.kCoast)
+    config
+        .inverted(invert)
+        .voltageCompensation(12)
+        .idleMode(IdleMode.kCoast)
         .smartCurrentLimit((int) currentLimit.in(Amps));
 
     spark.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);

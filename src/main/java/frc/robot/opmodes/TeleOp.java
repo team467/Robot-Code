@@ -13,41 +13,37 @@ public class TeleOp implements OpMode {
   CommandGamepad operatorController = new CommandGamepad(1);
 
   public TeleOp(Robot r) {
-    driverController.faceLeft().onTrue(
-        Command.noRequirements(
-            _ -> r.shoot()
-        ).named("Shoot Enable")
-    ).onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
+    driverController
+        .faceLeft()
+        .onTrue(Command.noRequirements(_ -> r.shoot()).named("Shoot Enable"))
+        .onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
 
-    driverController.rightTrigger(0.1).onTrue(
-        Command.noRequirements(
-            _ -> r.intake()
-        ).named("Intake Enable")
-    ).onFalse(Command.noRequirements(_ -> r.stopIntaking()).named("Intake Disable"));
+    driverController
+        .rightTrigger(0.1)
+        .onTrue(Command.noRequirements(_ -> r.intake()).named("Intake Enable"))
+        .onFalse(Command.noRequirements(_ -> r.stopIntaking()).named("Intake Disable"));
 
-    operatorController.faceLeft().onTrue(
-        Command.noRequirements(
-            _ -> r.outtake()
-        ).named("Outtake Enable")
-    ).onFalse(Command.noRequirements(_ -> r.stopOuttake()).named("Outtake Disable"));
+    operatorController
+        .faceLeft()
+        .onTrue(Command.noRequirements(_ -> r.outtake()).named("Outtake Enable"))
+        .onFalse(Command.noRequirements(_ -> r.stopOuttake()).named("Outtake Disable"));
 
-    operatorController.dpadDown().onTrue(
-        Command.noRequirements(
-            _ -> r.shootManual()
-        ).named("Shoot Manual Enable")
-    ).onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
+    operatorController
+        .dpadDown()
+        .onTrue(Command.noRequirements(_ -> r.shootManual()).named("Shoot Manual Enable"))
+        .onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
 
-    operatorController.dpadDown().and(driverController.rightBumper()).onTrue(
-        Command.noRequirements(
-            _ -> r.retractIntake()
-        ).named("Retract Intake Enable")
-    ).onFalse(
-        Command.noRequirements(_ -> r.stopRetractingIntake()).named("Retract Intake Disable"));
+    operatorController
+        .dpadDown()
+        .and(driverController.rightBumper())
+        .onTrue(Command.noRequirements(_ -> r.retractIntake()).named("Retract Intake Enable"))
+        .onFalse(
+            Command.noRequirements(_ -> r.stopRetractingIntake()).named("Retract Intake Disable"));
 
-    operatorController.dpadDown().negate().and(driverController.rightBumper()).onTrue(
-        Command.noRequirements(
-            _ -> r.driveToHub()
-        ).named("Extend Intake Enable")
-    );
+    operatorController
+        .dpadDown()
+        .negate()
+        .and(driverController.rightBumper())
+        .onTrue(Command.noRequirements(_ -> r.driveToHub()).named("Extend Intake Enable"));
   }
 }

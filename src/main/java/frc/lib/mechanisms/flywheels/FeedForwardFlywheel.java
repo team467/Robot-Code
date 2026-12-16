@@ -3,8 +3,6 @@ package frc.lib.mechanisms.flywheels;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.Volts;
 
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.math.controller.SimpleMotorFeedforward;
@@ -12,42 +10,34 @@ import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 
 @Logged
-public class FeedForwardFlywheel implements ControlledFlywheel, Mechanism {
+public abstract class FeedForwardFlywheel implements ControlledFlywheel, Mechanism {
 
   private final SimpleMotorFeedforward ff;
-  private final Consumer<Voltage> setVoltage;
-  private final Supplier<AngularVelocity> getVelocity;
   private AngularVelocity setpoint;
 
-  public FeedForwardFlywheel(double ks, double kv, double ka,
-      Consumer<Voltage> setVoltage, Supplier<AngularVelocity> getVelocity) {
+  public FeedForwardFlywheel(double ks, double kv, double ka) {
     ff = new SimpleMotorFeedforward(ks, kv, ka);
-
-    this.setVoltage = setVoltage;
-    this.getVelocity = getVelocity;
   }
 
   @Override
   public boolean atSetpoint() {
-    return getVelocity.get().equals(setpoint);
+    return getVelocity().equals(setpoint);
   }
 
   @Override
   public void stop() {
-    setVoltage.accept(Volts.zero());
+    setVoltage(Volts.zero());
   }
 
   @Override
   public void runAtVelocity(AngularVelocity setpoint) {
     this.setpoint = setpoint;
 
-    setVoltage.accept(
-        Volts.of(
-            ff.calculate(
-                getVelocity.get().in(RadiansPerSecond),
-                setpoint.in(RadiansPerSecond)
-            )
-        )
-    );
+    setVoltage(
+        Volts.of(ff.calculate(getVelocity().in(RadiansPerSecond), setpoint.in(RadiansPerSecond))));
   }
+
+  public abstract void setVoltage(Voltage volts);
+
+  public abstract AngularVelocity getVelocity();
 }

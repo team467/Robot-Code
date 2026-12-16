@@ -26,20 +26,27 @@ public class KrakenFlywheel implements ReversibleFlywheel, Mechanism {
 
   private final Voltage volts;
 
-  public KrakenFlywheel(String subsystemName, CANPort can, int port, InvertedValue invertedValue,
-      Current currentLimit, Voltage volts) {
+  public KrakenFlywheel(
+      String subsystemName,
+      CANPort can,
+      int port,
+      InvertedValue invertedValue,
+      Current currentLimit,
+      Voltage volts) {
     this.volts = volts;
 
-    kraken = new TalonFX(port, CANBus.systemcore(
-        switch (can) {
-          case CAN_D0 -> 0;
-          case CAN_D1 -> 1;
-          case CAN_D2 -> 2;
-          case CAN_D3 -> 3;
-          case CAN_D4 -> 4;
-          default -> throw new RuntimeException("Invalid CAN port");
-        }
-    ));
+    kraken =
+        new TalonFX(
+            port,
+            CANBus.systemcore(
+                switch (can) {
+                  case CAN_D0 -> 0;
+                  case CAN_D1 -> 1;
+                  case CAN_D2 -> 2;
+                  case CAN_D3 -> 3;
+                  case CAN_D4 -> 4;
+                  default -> throw new RuntimeException("Invalid CAN port");
+                }));
 
     var config = new TalonFXConfiguration();
     config.MotorOutput.withNeutralMode(NeutralModeValue.Coast).withInverted(invertedValue);

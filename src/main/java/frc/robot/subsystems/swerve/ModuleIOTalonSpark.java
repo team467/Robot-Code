@@ -94,8 +94,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
   private final Queue<Double> turnPositionQueue;
   private final Debouncer driveConnectedDebounce =
       new Debouncer(0.5, Debouncer.DebounceType.RISING);
-  private final Debouncer turnConnectedDebounce =
-      new Debouncer(0.5, Debouncer.DebounceType.RISING);
+  private final Debouncer turnConnectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.RISING);
   private Rotation2d turnPosition = Rotation2d.ZERO;
   private boolean turnClosedLoop = false;
 
@@ -213,8 +212,7 @@ public class ModuleIOTalonSpark implements ModuleIO {
     var outputCurrent = turnSpark.getOutputCurrent();
     boolean sparkOk = appliedOutput.isValid() && busVoltage.isValid() && outputCurrent.isValid();
     inputs.turnConnected = turnConnectedDebounce.calculate(turnStatus.isOK() && sparkOk);
-    inputs.turnPositionAbsolute =
-        Units.rotationsToRadians(turnAbsolutePosition.getValueAsDouble());
+    inputs.turnPositionAbsolute = Units.rotationsToRadians(turnAbsolutePosition.getValueAsDouble());
     turnPosition = new Rotation2d(inputs.turnPositionAbsolute).minus(zeroRotation);
     inputs.turnPosition = turnPosition;
     inputs.turnVelocityRadPerSec = Units.rotationsToRadians(turnVelocity.getValueAsDouble());

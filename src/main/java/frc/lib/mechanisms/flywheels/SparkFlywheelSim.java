@@ -21,8 +21,8 @@ public class SparkFlywheelSim {
 
   public SparkFlywheelSim(SparkMax leader, double j, double gearRatio, int numMotors) {
     DCMotor motors = DCMotor.getNEO(numMotors);
-    flywheelSim = new FlywheelSim(
-        Models.flywheelFromPhysicalConstants(motors, j, gearRatio), motors);
+    flywheelSim =
+        new FlywheelSim(Models.flywheelFromPhysicalConstants(motors, j, gearRatio), motors);
     sim = new SparkMaxSim(leader, DCMotor.getNEO(1));
     Scheduler.getDefault().addPeriodic(this::periodic);
   }
@@ -34,10 +34,13 @@ public class SparkFlywheelSim {
 
     flywheelSim.update(0.02);
 
-    sim.iterate(RadiansPerSecond.of(flywheelSim.getAngularVelocity()).in(RPM),
-        RoboRioSim.getVInVoltage(), 0.02);
+    sim.iterate(
+        RadiansPerSecond.of(flywheelSim.getAngularVelocity()).in(RPM),
+        RoboRioSim.getVInVoltage(),
+        0.02);
 
-    RoboRioSim.setVInVoltage(BatterySim.calculateDefaultBatteryLoadedVoltage(
-        Math.max(0.0, flywheelSim.getCurrentDraw())));
+    RoboRioSim.setVInVoltage(
+        BatterySim.calculateDefaultBatteryLoadedVoltage(
+            Math.max(0.0, flywheelSim.getCurrentDraw())));
   }
 }

@@ -10,10 +10,10 @@ public class ModuleIOSim implements ModuleIO {
 
   private final DCMotorSim driveSim;
   private final DCMotorSim turnSim;
-  private final PIDController driveController = new PIDController(DriveConstants.driveSimP, 0,
-      DriveConstants.driveSimD);
-  private final PIDController turnController = new PIDController(DriveConstants.turnSimP, 0,
-      DriveConstants.turnSimD);
+  private final PIDController driveController =
+      new PIDController(DriveConstants.driveSimP, 0, DriveConstants.driveSimD);
+  private final PIDController turnController =
+      new PIDController(DriveConstants.turnSimP, 0, DriveConstants.turnSimD);
   private boolean driveClosedLoop = false;
   private boolean turnClosedLoop = false;
   private double driveFFVolts = 0.0;
@@ -23,13 +23,13 @@ public class ModuleIOSim implements ModuleIO {
   public ModuleIOSim() {
     driveSim =
         new DCMotorSim(
-            Models.singleJointedArmFromPhysicalConstants(DriveConstants.driveGearbox, 0.025,
-                DriveConstants.driveMotorReduction),
+            Models.singleJointedArmFromPhysicalConstants(
+                DriveConstants.driveGearbox, 0.025, DriveConstants.driveMotorReduction),
             DriveConstants.driveGearbox);
     turnSim =
         new DCMotorSim(
-            Models.singleJointedArmFromPhysicalConstants(DriveConstants.turnGearbox, 0.004,
-                DriveConstants.turnMotorReduction),
+            Models.singleJointedArmFromPhysicalConstants(
+                DriveConstants.turnGearbox, 0.004, DriveConstants.turnMotorReduction),
             DriveConstants.turnGearbox);
 
     turnController.enableContinuousInput(-Math.PI, Math.PI);
@@ -65,9 +65,9 @@ public class ModuleIOSim implements ModuleIO {
     inputs.turnAppliedVolts = turnAppliedVolts;
     inputs.turnCurrentAmps = Math.abs(turnSim.getCurrentDraw());
 
-    inputs.odometryTimestamps = new double[]{Timer.getMonotonicTimestamp()};
-    inputs.odometryDrivePositionsRad = new double[]{inputs.drivePositionRad};
-    inputs.odometryTurnPositions = new Rotation2d[]{inputs.turnPosition};
+    inputs.odometryTimestamps = new double[] {Timer.getMonotonicTimestamp()};
+    inputs.odometryDrivePositionsRad = new double[] {inputs.drivePositionRad};
+    inputs.odometryTurnPositions = new Rotation2d[] {inputs.turnPosition};
   }
 
   @Override
@@ -85,8 +85,9 @@ public class ModuleIOSim implements ModuleIO {
   @Override
   public void setDriveVelocity(double velocityRadPerSec) {
     driveClosedLoop = true;
-    driveFFVolts = DriveConstants.driveSimKs * Math.signum(velocityRadPerSec)
-        + DriveConstants.driveSimKv * velocityRadPerSec;
+    driveFFVolts =
+        DriveConstants.driveSimKs * Math.signum(velocityRadPerSec)
+            + DriveConstants.driveSimKv * velocityRadPerSec;
     driveController.setSetpoint(velocityRadPerSec);
   }
 

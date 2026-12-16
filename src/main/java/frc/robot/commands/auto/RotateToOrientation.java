@@ -25,7 +25,8 @@ public class RotateToOrientation {
   }
 
   public Command get(Drive drive, Supplier<Rotation2d> rotationSupplier) {
-    return drive.run(coro -> {
+    return drive
+        .run(coro -> {
           Pose2d currentPose = drive.getPose();
           targetPose = rotationSupplier.get();
           Logger.recordOutput("RotateToOrientation/TargetPose", targetPose);
@@ -39,23 +40,26 @@ public class RotateToOrientation {
 
             // Calculate theta speed
             double thetaVelocity =
-                thetaController.calculate(currentPose.getRotation().getRadians(),
-                    targetPose.getRadians());
+                thetaController.calculate(
+                    currentPose.getRotation().getRadians(), targetPose.getRadians());
             if (thetaController.atGoal()) {
               thetaVelocity = 0.0;
             }
 
             drive.runVelocity(
-                new ChassisVelocities(0, 0, thetaVelocity).toFieldRelative(currentPose.getRotation()));
+                new ChassisVelocities(0, 0, thetaVelocity)
+                    .toFieldRelative(currentPose.getRotation()));
 
             coro.yield();
           }
-        }
-    ).whenCanceled(drive::stop).named("RotateToOrientation");
+        })
+        .whenCanceled(drive::stop)
+        .named("RotateToOrientation");
   }
 
   public Command get(Drive drive, Pose2d targetPose) {
-    return get(drive,
+    return get(
+        drive,
         () -> targetPose.getTranslation().minus(drive.getPose().getTranslation()).getAngle().get());
   }
 }

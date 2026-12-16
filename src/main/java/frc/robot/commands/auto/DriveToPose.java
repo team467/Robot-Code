@@ -29,30 +29,29 @@ import org.wpilib.units.measure.LinearVelocity;
  */
 public class DriveToPose {
 
+  @Tunable private static final double driveKp = 2.5;
+  @Tunable private static final double driveKd = 0.0;
+  @Tunable private static final double thetaKp = 3.0;
+  @Tunable private static final double thetaKd = 0.01;
+
   @Tunable
-  private static final double driveKp = 2.5;
+  private static final LinearVelocity driveMaxVelocity =
+      MetersPerSecond.of(Units.inchesToMeters(85));
+
   @Tunable
-  private static final double driveKd = 0.0;
+  private static final LinearAcceleration driveMaxAcceleration =
+      MetersPerSecondPerSecond.of(Units.inchesToMeters(450));
+
   @Tunable
-  private static final double thetaKp = 3.0;
+  private static final AngularVelocity thetaMaxVelocity =
+      RadiansPerSecond.of(Units.degreesToRadians(360));
+
   @Tunable
-  private static final double thetaKd = 0.01;
-  @Tunable
-  private static final LinearVelocity driveMaxVelocity = MetersPerSecond.of(
-      Units.inchesToMeters(85));
-  @Tunable
-  private static final LinearAcceleration driveMaxAcceleration = MetersPerSecondPerSecond.of(
-      Units.inchesToMeters(450));
-  @Tunable
-  private static final AngularVelocity thetaMaxVelocity = RadiansPerSecond.of(
-      Units.degreesToRadians(360));
-  @Tunable
-  private static final AngularAcceleration thetaMaxAcceleration = RadiansPerSecondPerSecond.of(
-      Units.degreesToRadians(720));
-  @Tunable
-  private static final double driveTolerance = 0.01;
-  @Tunable
-  private static final double thetaTolerance = Units.degreesToRadians(0.2);
+  private static final AngularAcceleration thetaMaxAcceleration =
+      RadiansPerSecondPerSecond.of(Units.degreesToRadians(720));
+
+  @Tunable private static final double driveTolerance = 0.01;
+  @Tunable private static final double thetaTolerance = Units.degreesToRadians(0.2);
 
   private final ProfiledPIDController driveController =
       new ProfiledPIDController(0.0, 0.0, 0.0, new TrapezoidProfile.Constraints(1.0, 1.0));
@@ -60,7 +59,8 @@ public class DriveToPose {
       new ProfiledPIDController(0.0, 0.0, 0.0, new TrapezoidProfile.Constraints(1.0, 1.0));
 
   public Command get(Drive drive, Supplier<Pose2d> poseSupplier) {
-    return drive.run(coro -> {
+    return drive
+        .run(coro -> {
           thetaController.enableContinuousInput(-Math.PI, Math.PI);
 
           updateControllers();
@@ -79,8 +79,8 @@ public class DriveToPose {
             var targetPose = poseSupplier.get();
 
             // Calculate drive speed
-            double driveErrorAbs = currentPose.getTranslation()
-                .getDistance(targetPose.getTranslation());
+            double driveErrorAbs =
+                currentPose.getTranslation().getDistance(targetPose.getTranslation());
             double driveVelocityScalar = driveController.calculate(driveErrorAbs, 0.0);
             if (driveController.atGoal()) {
               driveVelocityScalar = 0.0;
@@ -95,26 +95,24 @@ public class DriveToPose {
             }
 
             // Command speeds
-            var angleToTarget = currentPose.getTranslation().minus(targetPose.getTranslation())
-                .getAngle();
+            var angleToTarget =
+                currentPose.getTranslation().minus(targetPose.getTranslation()).getAngle();
             if (angleToTarget.isEmpty()) {
               angleToTarget = Optional.of(Rotation2d.ZERO);
             }
             var driveVelocity =
-                new Pose2d(
-                    new Translation2d(),
-                    angleToTarget.get())
+                new Pose2d(new Translation2d(), angleToTarget.get())
                     .transformBy(GeomUtils.transformFromTranslation(driveVelocityScalar, 0.0))
                     .getTranslation();
             drive.runVelocity(
-                new ChassisVelocities(
-                    driveVelocity.getX(), driveVelocity.getY(),
-                    thetaVelocity).toRobotRelative(currentPose.getRotation()));
+                new ChassisVelocities(driveVelocity.getX(), driveVelocity.getY(), thetaVelocity)
+                    .toRobotRelative(currentPose.getRotation()));
 
             coro.yield();
           }
-        }
-    ).whenCanceled(drive::stop).named("DriveToPose");
+        })
+        .whenCanceled(drive::stop)
+        .named("DriveToPose");
   }
 
   private synchronized void updateControllers() {
@@ -122,13 +120,15 @@ public class DriveToPose {
     driveController.setD(driveKd);
 
     driveController.setConstraints(
-        new TrapezoidProfile.Constraints(driveMaxVelocity.in(MetersPerSecond),
+        new TrapezoidProfile.Constraints(
+            driveMaxVelocity.in(MetersPerSecond),
             driveMaxAcceleration.in(MetersPerSecondPerSecond)));
     driveController.setTolerance(driveTolerance);
     thetaController.setP(thetaKp);
     thetaController.setD(thetaKd);
     thetaController.setConstraints(
-        new TrapezoidProfile.Constraints(thetaMaxVelocity.in(RadiansPerSecond),
+        new TrapezoidProfile.Constraints(
+            thetaMaxVelocity.in(RadiansPerSecond),
             thetaMaxAcceleration.in(RadiansPerSecondPerSecond)));
     thetaController.setTolerance(thetaTolerance);
   }

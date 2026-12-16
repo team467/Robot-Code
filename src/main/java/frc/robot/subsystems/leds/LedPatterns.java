@@ -41,15 +41,12 @@ public enum LedPatterns {
   // Multi-Color Patterns
   RAINBOW(LEDPattern.rainbow(255, 128)),
 
-  GRADIENT_COM(
-      LEDPattern.gradient(
-          GradientType.CONTINUOUS, Color.DARK_BLUE, Color.DARK_GOLDENROD)),
+  GRADIENT_COM(LEDPattern.gradient(GradientType.CONTINUOUS, Color.DARK_BLUE, Color.DARK_GOLDENROD)),
 
   STRIPE_COM(LEDPattern.steps(Map.of(0, Color.DARK_BLUE, 0.50, Color.DARK_GOLDENROD))),
 
   GRADIENT_FRC(
-      LEDPattern.gradient(
-          GradientType.CONTINUOUS, Color.FIRST_BLUE, Color.WHITE, Color.FIRST_RED)),
+      LEDPattern.gradient(GradientType.CONTINUOUS, Color.FIRST_BLUE, Color.WHITE, Color.FIRST_RED)),
 
   STRIPE_FRC(
       LEDPattern.steps(Map.of(0, Color.FIRST_BLUE, 0.33, Color.WHITE, 0.66, Color.FIRST_RED))),

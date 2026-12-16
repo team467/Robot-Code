@@ -65,7 +65,7 @@ public class Vision {
       Scheduler.getDefault().addPeriodic(this::periodic);
     }
   }
-  
+
   public void periodic() {
     for (int j = 0; j < cameras.length; ++j) {
       var camera = cameras[j];
@@ -83,8 +83,8 @@ public class Vision {
                   Rotation2d.fromDegrees(result.getBestTarget().getYaw()),
                   Rotation2d.fromDegrees(result.getBestTarget().getPitch()));
         } else {
-          cameraData.get(j).latestTargetObservation = new TargetObservation(new Rotation2d(),
-              new Rotation2d());
+          cameraData.get(j).latestTargetObservation =
+              new TargetObservation(new Rotation2d(), new Rotation2d());
         }
 
         // Add pose observation
@@ -126,8 +126,8 @@ public class Vision {
             Transform3d cameraToTarget = target.bestCameraToTarget;
             Transform3d fieldToCamera = fieldToTarget.plus(cameraToTarget.inverse());
             Transform3d fieldToRobot = fieldToCamera.plus(robotToCameras[j].inverse());
-            Pose3d robotPose = new Pose3d(fieldToRobot.getTranslation(),
-                fieldToRobot.getRotation());
+            Pose3d robotPose =
+                new Pose3d(fieldToRobot.getTranslation(), fieldToRobot.getRotation());
 
             // Add tag ID
             tagIds.add((short) target.fiducialId);
@@ -188,9 +188,9 @@ public class Vision {
         boolean rejectPose =
             observation.tagCount() == 0 // Must have at least one tag
                 || (observation.tagCount() == 1
-                && observation.ambiguity() > maxAmbiguity) // Cannot be high ambiguity
+                    && observation.ambiguity() > maxAmbiguity) // Cannot be high ambiguity
                 || Math.abs(observation.pose().getZ())
-                > maxZError // Must have realistic Z coordinate
+                    > maxZError // Must have realistic Z coordinate
 
                 // Must be within the field boundaries
                 || observation.pose().getX() < 0.0
@@ -250,11 +250,10 @@ public class Vision {
     /**
      * Processes incoming vision data to update the robot's state using vision-based measurements.
      *
-     * @param visionRobotPoseMeters    The measured robot pose in meters
-     * @param timestampSeconds         The timestamp, in seconds, at which the vision measurement
-     *                                 was taken.
+     * @param visionRobotPoseMeters The measured robot pose in meters
+     * @param timestampSeconds The timestamp, in seconds, at which the vision measurement was taken.
      * @param visionMeasurementStdDevs The confidence of the measurement in terms of position and
-     *                                 rotation.
+     *     rotation.
      */
     void accept(
         Pose2d visionRobotPoseMeters,
@@ -262,25 +261,17 @@ public class Vision {
         Matrix<N3, N1> visionMeasurementStdDevs);
   }
 
-  /**
-   * Represents the angle to a simple target, not used for pose estimation.
-   */
-  public record TargetObservation(Rotation2d tx, Rotation2d ty) {
+  /** Represents the angle to a simple target, not used for pose estimation. */
+  public record TargetObservation(Rotation2d tx, Rotation2d ty) {}
 
-  }
-
-  /**
-   * Represents a robot pose sample used for pose estimation.
-   */
+  /** Represents a robot pose sample used for pose estimation. */
   public record PoseObservation(
       double timestamp,
       Pose3d pose,
       double ambiguity,
       int tagCount,
       double averageTagDistance,
-      PoseObservationType type) {
-
-  }
+      PoseObservationType type) {}
 
   @Logged
   public static class CameraData implements StructSerializable {

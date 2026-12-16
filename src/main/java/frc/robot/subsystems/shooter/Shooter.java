@@ -16,5 +16,4 @@ public interface Shooter {
   default Time getAirTimeSeconds(Distance distance) {
     return Seconds.of(0.0617 * distance.in(Meters) + 0.872);
   }
-
 }

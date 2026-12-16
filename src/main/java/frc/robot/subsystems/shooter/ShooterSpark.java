@@ -61,19 +61,22 @@ public class ShooterSpark implements Shooter, Mechanism {
         .secondaryCurrentLimit(CURRENT_LIMIT);
     bottomLeftMotorConfig.closedLoop.feedForward.kS(KS).kA(KA).kV(KV);
 
-    bottomLeftMotor.configure(bottomLeftMotorConfig, ResetMode.kResetSafeParameters,
-        PersistMode.kPersistParameters);
+    bottomLeftMotor.configure(
+        bottomLeftMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
     controller = bottomLeftMotor.getClosedLoopController();
 
-    topRightMotor.configure(new SparkMaxConfig().follow(bottomLeftMotor),
+    topRightMotor.configure(
+        new SparkMaxConfig().follow(bottomLeftMotor),
         ResetMode.kResetSafeParameters,
         PersistMode.kPersistParameters);
 
-    bottomRightMotor.configure(new SparkMaxConfig().follow(bottomLeftMotor, true),
+    bottomRightMotor.configure(
+        new SparkMaxConfig().follow(bottomLeftMotor, true),
         ResetMode.kResetSafeParameters,
         PersistMode.kPersistParameters);
-    topLeftMotor.configure(new SparkMaxConfig().follow(bottomLeftMotor, true),
+    topLeftMotor.configure(
+        new SparkMaxConfig().follow(bottomLeftMotor, true),
         ResetMode.kResetSafeParameters,
         PersistMode.kPersistParameters);
 
@@ -105,25 +108,38 @@ public class ShooterSpark implements Shooter, Mechanism {
   public StateMachine stateMachine() {
     StateMachine machine = new StateMachine("Shooter");
 
-    State idle = machine.addState(run(coro -> {
-          while (true) {
-            bottomLeftMotor.stopMotor();
-            coro.yield();
-          }
-        }
-    ).named("Shooter Idle"));
-    State speedingUp = machine.addState(run(coro -> {
-      while (!controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(RobotState.getShooterSetpoint().in(RPM), ControlType.kVelocity);
-        coro.yield();
-      }
-    }).named("Shooter Speed Up"));
-    State shooting = machine.addState(run(coro -> {
-      while (controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(RobotState.getShooterSetpoint().in(RPM), ControlType.kVelocity);
-        coro.yield();
-      }
-    }).named("Shooter Shoot"));
+    State idle =
+        machine.addState(
+            run(
+                    coro -> {
+                      while (true) {
+                        bottomLeftMotor.stopMotor();
+                        coro.yield();
+                      }
+                    })
+                .named("Shooter Idle"));
+    State speedingUp =
+        machine.addState(
+            run(
+                    coro -> {
+                      while (!controller.isAtSetpoint().get(false)) {
+                        controller.setSetpoint(
+                            RobotState.getShooterSetpoint().in(RPM), ControlType.kVelocity);
+                        coro.yield();
+                      }
+                    })
+                .named("Shooter Speed Up"));
+    State shooting =
+        machine.addState(
+            run(
+                    coro -> {
+                      while (controller.isAtSetpoint().get(false)) {
+                        controller.setSetpoint(
+                            RobotState.getShooterSetpoint().in(RPM), ControlType.kVelocity);
+                        coro.yield();
+                      }
+                    })
+                .named("Shooter Shoot"));
 
     idle.switchTo(speedingUp).when(RobotState::isShoot);
 

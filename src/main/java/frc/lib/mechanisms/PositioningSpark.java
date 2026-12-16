@@ -14,9 +14,7 @@ public class PositioningSpark implements PositionControlled {
   }
 
   @Override
-  public void goToPosition(Angle position) {
-
-  }
+  public void goToPosition(Angle position) {}
 
   @Override
   public boolean atSetpoint() {
@@ -24,7 +22,5 @@ public class PositioningSpark implements PositionControlled {
   }
 
   @Override
-  public void stop() {
-
-  }
+  public void stop() {}
 }

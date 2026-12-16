@@ -92,7 +92,8 @@ public class Robot extends OpModeRobot {
   private final Alert canErrorAlert =
       new Alert("Init Alerts", "CAN errors detected, robot may not be controllable.", Level.HIGH);
   private final Alert lowBatteryAlert =
-      new Alert("Init Alerts",
+      new Alert(
+          "Init Alerts",
           "Battery voltage is very low, consider turning off the robot or replacing the battery.",
           Level.MEDIUM);
   // Controller
@@ -184,10 +185,9 @@ public class Robot extends OpModeRobot {
                   new ModuleIOTalonSpark(1),
                   new ModuleIOTalonSpark(2),
                   new ModuleIOTalonSpark(3));
-          vision =
-              new Vision(drive::addVisionMeasurement);
+          vision = new Vision(drive::addVisionMeasurement);
           leds = new Leds();
-          shooter = new ShooterSpark((isShooting) -> RobotState.shooterIsShooting = isShooting);
+          shooter = new ShooterSpark(isShooting -> RobotState.shooterIsShooting = isShooting);
           magicCarpet = new MagicCarpetSpark();
           indexer = new IndexerSpark();
           intake = new Intake(new IntakeExtendSpark());
@@ -200,11 +200,10 @@ public class Robot extends OpModeRobot {
         }
 
         case ROBOT_SIMBOT -> {
-          shooter = new ShooterSpark((isShooting) -> RobotState.shooterIsShooting = isShooting);
+          shooter = new ShooterSpark(isShooting -> RobotState.shooterIsShooting = isShooting);
           drive =
               new Drive(
-                  new GyroIO() {
-                  },
+                  new GyroIO() {},
                   new ModuleIOSim(),
                   new ModuleIOSim(),
                   new ModuleIOSim(),
@@ -216,8 +215,7 @@ public class Robot extends OpModeRobot {
           indexer = new IndexerSpark();
         }
 
-        case ROBOT_BRIEFCASE -> {
-        }
+        case ROBOT_BRIEFCASE -> {}
       }
     }
 
@@ -234,48 +232,57 @@ public class Robot extends OpModeRobot {
     zone4.initializeZone(
         new Tuple2d(13.69521713256836, 4.061668872833252), new Tuple2d(16.564579010009766, 0));
     Autos autos = new Autos(this);
-//    AutoBuilder.configure(
-//        drive::getPose,
-//        drive::setPose,
-//        drive::getChassisVelocities,
-//        drive::runVelocity,
-//        new PPHolonomicDriveController(new PIDConstants(14.0, 0, 0), new PIDConstants(7, 0, 0)),
-//        ppConfig,
-//        () -> MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED
-//    );
-//    Pathfinding.setPathfinder(new LocalADStarAK());
-//    PathPlannerLogging.setLogActivePathCallback(
-//        (activePath) -> {
-//          Logger.recordOutput(
-//              "Odometry/Trajectory", activePath.toArray(new Pose2d[0]));
-//        });
-//    PathPlannerLogging.setLogTargetPoseCallback(
-//        (targetPose) -> {
-//          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
-//        });
+    //    AutoBuilder.configure(
+    //        drive::getPose,
+    //        drive::setPose,
+    //        drive::getChassisVelocities,
+    //        drive::runVelocity,
+    //        new PPHolonomicDriveController(new PIDConstants(14.0, 0, 0), new PIDConstants(7, 0,
+    // 0)),
+    //        ppConfig,
+    //        () -> MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED
+    //    );
+    //    Pathfinding.setPathfinder(new LocalADStarAK());
+    //    PathPlannerLogging.setLogActivePathCallback(
+    //        (activePath) -> {
+    //          Logger.recordOutput(
+    //              "Odometry/Trajectory", activePath.toArray(new Pose2d[0]));
+    //        });
+    //    PathPlannerLogging.setLogTargetPoseCallback(
+    //        (targetPose) -> {
+    //          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
+    //        });
 
     // Set up auto routines
-    addOpMode(RobotMode.AUTONOMOUS, "A Side", "Autos",
+    addOpMode(
+        RobotMode.AUTONOMOUS,
+        "A Side",
+        "Autos",
         () -> new AutoOpMode(autos.ppA2CycleRightRegression()));
-    addOpMode(RobotMode.AUTONOMOUS, "B Side", "Autos",
+    addOpMode(
+        RobotMode.AUTONOMOUS,
+        "B Side",
+        "Autos",
         () -> new AutoOpMode(autos.ppB2CycleRightRegression()));
-    addOpMode(RobotMode.AUTONOMOUS, "8 Ball", "Autos",
-        () -> new AutoOpMode(autos.eightBalls()));
+    addOpMode(RobotMode.AUTONOMOUS, "8 Ball", "Autos", () -> new AutoOpMode(autos.eightBalls()));
     publishOpModes();
 
     // Configure the button bindings
     configureButtonBindings();
 
-    drive.setPose(
-        new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO));
+    drive.setPose(new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO));
   }
 
   private void setupTunables() {
     TunableWatcher updater = new TunableWatcher();
-    try (ScanResult scanResult = new ClassGraph().enableClasspath().acceptPackages("frc.robot")
-        .enableClassInfo()
-        .enableFieldInfo()
-        .enableAnnotationInfo().scan()) {
+    try (ScanResult scanResult =
+        new ClassGraph()
+            .enableClasspath()
+            .acceptPackages("frc.robot")
+            .enableClassInfo()
+            .enableFieldInfo()
+            .enableAnnotationInfo()
+            .scan()) {
       List<ClassInfo> classInfos = new ArrayList<>();
       classInfos.addAll(
           scanResult.getClassesWithFieldAnnotation(Tunable.class.getName()).stream().toList());
@@ -294,25 +301,35 @@ public class Robot extends OpModeRobot {
               displayName = classInfo.getName() + "/" + fieldInfo.getName();
               if (defaultValue instanceof Measure value) {
                 unit = value.unit();
-                TunableWatcher.addTunable(fieldOwner, fieldInfo.getName(), displayName,
-                    field.getType(), Optional.ofNullable(unit), defaultValue);
-              } else if (defaultValue instanceof Double || defaultValue instanceof Integer
+                TunableWatcher.addTunable(
+                    fieldOwner,
+                    fieldInfo.getName(),
+                    displayName,
+                    field.getType(),
+                    Optional.ofNullable(unit),
+                    defaultValue);
+              } else if (defaultValue instanceof Double
+                  || defaultValue instanceof Integer
                   || defaultValue instanceof Boolean) {
-                TunableWatcher.addTunable(fieldOwner, fieldInfo.getName(), displayName,
-                    field.getType(), Optional.empty(), defaultValue);
+                TunableWatcher.addTunable(
+                    fieldOwner,
+                    fieldInfo.getName(),
+                    displayName,
+                    field.getType(),
+                    Optional.empty(),
+                    defaultValue);
               }
             }
           } else {
-            for (var fieldInfo : classInfo.getFieldInfoWithAnnotation(
-                Tunable.class.getName())) {
+            for (var fieldInfo : classInfo.getFieldInfoWithAnnotation(Tunable.class.getName())) {
               String displayName = "";
               Unit unit = null;
               Class<?> fieldOwner = Class.forName(classInfo.getName());
               Field field = fieldOwner.getDeclaredField(fieldInfo.getName());
               field.setAccessible(true);
               Object defaultValue = field.get(null);
-              for (var parameter : fieldInfo.getAllAnnotationInfo(Tunable.class.getName())
-                  .getParameterValues()) {
+              for (var parameter :
+                  fieldInfo.getAllAnnotationInfo(Tunable.class.getName()).getParameterValues()) {
                 if (parameter.getName().equals("name")) {
                   if (parameter.getValue().equals("UseQualifiedName")) {
                     displayName = classInfo.getName() + "/" + fieldInfo.getName();
@@ -328,9 +345,13 @@ public class Robot extends OpModeRobot {
                   }
                 }
               }
-              TunableWatcher.addTunable(fieldOwner, fieldInfo.getName(), displayName,
+              TunableWatcher.addTunable(
+                  fieldOwner,
+                  fieldInfo.getName(),
+                  displayName,
                   field.getType(),
-                  Optional.ofNullable(unit), defaultValue);
+                  Optional.ofNullable(unit),
+                  defaultValue);
             }
           }
         } catch (NoSuchFieldException | IllegalAccessException | ClassNotFoundException e) {
@@ -351,18 +372,18 @@ public class Robot extends OpModeRobot {
             () -> -driverController.getLeftX(),
             () -> -driverController.getRightX()));
 
-//    new Trigger(() -> driverController.getHID().getPOV() != -1)
-//        .whileTrue(drive.run(coro -> {
-//          int pov = driverController.getHID().getPOV();
-//
-//          switch (pov) {
-//            case 0 -> drive.runVelocity(new ChassisVelocities(SLOW_SPEED, 0, 0));
-//            case 90 -> drive.runVelocity(new ChassisVelocities(0, -SLOW_SPEED, 0));
-//            case 180 -> drive.runVelocity(new ChassisVelocities(-SLOW_SPEED, 0, 0));
-//            case 270 -> drive.runVelocity(new ChassisVelocities(0, SLOW_SPEED, 0));
-//            default -> drive.stop();
-//          }
-//        }).named("DriveWithDpad"));
+    //    new Trigger(() -> driverController.getHID().getPOV() != -1)
+    //        .whileTrue(drive.run(coro -> {
+    //          int pov = driverController.getHID().getPOV();
+    //
+    //          switch (pov) {
+    //            case 0 -> drive.runVelocity(new ChassisVelocities(SLOW_SPEED, 0, 0));
+    //            case 90 -> drive.runVelocity(new ChassisVelocities(0, -SLOW_SPEED, 0));
+    //            case 180 -> drive.runVelocity(new ChassisVelocities(-SLOW_SPEED, 0, 0));
+    //            case 270 -> drive.runVelocity(new ChassisVelocities(0, SLOW_SPEED, 0));
+    //            default -> drive.stop();
+    //          }
+    //        }).named("DriveWithDpad"));
   }
 
   public void updateContainerPeriodic() {
@@ -388,26 +409,35 @@ public class Robot extends OpModeRobot {
   private void zoneBasedShooter() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    RobotState.shooterSetpoint = switch (getCurrentZone()) {
-      case NONE -> RPM.zero();
-      case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
-      case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
-          ? ShooterSpark.calculateSetpoint(
-          Meters.of(AllianceFlipUtil.apply(BBumpClosePose).getTranslation()
-              .getDistance((drive.getPose().getTranslation()))))
-          : ShooterSpark.calculateSetpoint(Meters.of(
-              AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
-                  .getTranslation()
-                  .getDistance(drive.getPose().getTranslation())));
-      case ZONE_3 -> ShooterSpark.calculateSetpoint(Meters.of(
-          AllianceFlipUtil.apply(BBumpFarPose)
-              .getTranslation()
-              .getDistance(drive.getPose().getTranslation())));
-      case ZONE_4 -> ShooterSpark.calculateSetpoint(Meters.of(
-          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
-              .getTranslation()
-              .getDistance(drive.getPose().getTranslation())));
-    };
+    RobotState.shooterSetpoint =
+        switch (getCurrentZone()) {
+          case NONE -> RPM.zero();
+          case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
+          case ZONE_2 ->
+              (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
+                  ? ShooterSpark.calculateSetpoint(
+                      Meters.of(
+                          AllianceFlipUtil.apply(BBumpClosePose)
+                              .getTranslation()
+                              .getDistance((drive.getPose().getTranslation()))))
+                  : ShooterSpark.calculateSetpoint(
+                      Meters.of(
+                          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
+                              .getTranslation()
+                              .getDistance(drive.getPose().getTranslation())));
+          case ZONE_3 ->
+              ShooterSpark.calculateSetpoint(
+                  Meters.of(
+                      AllianceFlipUtil.apply(BBumpFarPose)
+                          .getTranslation()
+                          .getDistance(drive.getPose().getTranslation())));
+          case ZONE_4 ->
+              ShooterSpark.calculateSetpoint(
+                  Meters.of(
+                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
+                          .getTranslation()
+                          .getDistance(drive.getPose().getTranslation())));
+        };
 
     RobotState.shoot = true;
   }
@@ -416,27 +446,35 @@ public class Robot extends OpModeRobot {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
     return Command.noRequirements(
-        coro -> {
-          switch (getCurrentZone()) {
-            case ZONE_1 -> coro.await(aimToHub());
-            case ZONE_2 -> {
-              if (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2) {
-                coro.await(new RotateToOrientation().get(drive,
-                    AllianceFlipUtil.apply(BBumpClosePose)));
-              } else {
-                coro.await(new RotateToOrientation().get(drive,
-                    AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))));
+            coro -> {
+              switch (getCurrentZone()) {
+                case ZONE_1 -> coro.await(aimToHub());
+                case ZONE_2 -> {
+                  if (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2) {
+                    coro.await(
+                        new RotateToOrientation()
+                            .get(drive, AllianceFlipUtil.apply(BBumpClosePose)));
+                  } else {
+                    coro.await(
+                        new RotateToOrientation()
+                            .get(
+                                drive,
+                                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))));
+                  }
+                }
+                case ZONE_3 ->
+                    coro.await(
+                        new RotateToOrientation().get(drive, AllianceFlipUtil.apply(BBumpFarPose)));
+                case ZONE_4 ->
+                    coro.await(
+                        new RotateToOrientation()
+                            .get(
+                                drive,
+                                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
+                case NONE -> {}
               }
-            }
-            case ZONE_3 -> coro.await(new RotateToOrientation().get(drive,
-                AllianceFlipUtil.apply(BBumpFarPose)));
-            case ZONE_4 -> coro.await(new RotateToOrientation().get(drive,
-                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
-            case NONE -> {
-            }
-          }
-        }
-    ).named("Zone Based Aim");
+            })
+        .named("Zone Based Aim");
   }
 
   private Distance getHubDistance() {
@@ -509,40 +547,45 @@ public class Robot extends OpModeRobot {
   }
 
   private Command driveToHubCommand() {
-    return new DriveToPose().get(drive, () -> {
-      Pose2d hubApproachPose =
-          AllianceFlipUtil.apply(
-              Hub.nearFace.transformBy(
-                  new Transform2d(FRONT_HUB_OFFSET, 0.0, Rotation2d.fromDegrees(0.0))));
-      var sameAsAlignAndShootHeading =
-          AllianceFlipUtil.apply(Hub.blueCenter)
-              .minus(hubApproachPose.getTranslation())
-              .getAngle();
-      if (sameAsAlignAndShootHeading.isEmpty()) {
-        sameAsAlignAndShootHeading = Optional.of(Rotation2d.ZERO);
-      }
-      return new Pose2d(hubApproachPose.getTranslation(), sameAsAlignAndShootHeading.get());
-    });
+    return new DriveToPose()
+        .get(
+            drive,
+            () -> {
+              Pose2d hubApproachPose =
+                  AllianceFlipUtil.apply(
+                      Hub.nearFace.transformBy(
+                          new Transform2d(FRONT_HUB_OFFSET, 0.0, Rotation2d.fromDegrees(0.0))));
+              var sameAsAlignAndShootHeading =
+                  AllianceFlipUtil.apply(Hub.blueCenter)
+                      .minus(hubApproachPose.getTranslation())
+                      .getAngle();
+              if (sameAsAlignAndShootHeading.isEmpty()) {
+                sameAsAlignAndShootHeading = Optional.of(Rotation2d.ZERO);
+              }
+              return new Pose2d(hubApproachPose.getTranslation(), sameAsAlignAndShootHeading.get());
+            });
   }
 
   private Command aimToHub() {
-    return new DriveToPose().get(drive, () ->
-        new Pose2d(
-            drive.getPose().getX(),
-            drive.getPose().getY(),
-            AllianceFlipUtil.apply(Hub.blueCenter)
-                .plus(new Translation2d(-0.4, 0))
-                .minus(
-                    drive
-                        .getPose()
-                        .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
-                        .getTranslation())
-                .getAngle().get()));
+    return new DriveToPose()
+        .get(
+            drive,
+            () ->
+                new Pose2d(
+                    drive.getPose().getX(),
+                    drive.getPose().getY(),
+                    AllianceFlipUtil.apply(Hub.blueCenter)
+                        .plus(new Translation2d(-0.4, 0))
+                        .minus(
+                            drive
+                                .getPose()
+                                .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
+                                .getTranslation())
+                        .getAngle()
+                        .get()));
   }
 
-  /**
-   * This function is called periodically during all modes.
-   */
+  /** This function is called periodically during all modes. */
   @Override
   public void robotPeriodic() {
     long periodicBeforeStart = RobotController.getMonotonicTime();
@@ -567,15 +610,13 @@ public class Robot extends OpModeRobot {
 
     long userCodeEnd = RobotController.getMonotonicTime();
     Logger.AdvancedHooks.invokePeriodicAfterUser(
-        userCodeEnd - userCodeStart,
-        userCodeStart - periodicBeforeStart);
+        userCodeEnd - userCodeStart, userCodeStart - periodicBeforeStart);
 
     Epilogue.update(this);
   }
 
   public void setPose() {
-    drive.setPose(
-        new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO));
+    drive.setPose(new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO));
   }
 
   public Command followPath(String name) {

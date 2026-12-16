@@ -77,16 +77,16 @@ public class Leds implements Mechanism {
   }
 
   public void periodic() {
-//    if (enableTestEntry.getBoolean(false)) {
-//      processLedPatternTestInputs();
-//    } else if (enableLedModeTestEntry.getBoolean(false)) {
-//      processLedModeTestInputs();
-//    } else {
-//      /* get from robot state  */
-//      Mode ledMode = state.getMode();
-//      currentPattern = ledMode.ledPattern;
-//      applySection = ledMode.ledSection;
-//    }
+    //    if (enableTestEntry.getBoolean(false)) {
+    //      processLedPatternTestInputs();
+    //    } else if (enableLedModeTestEntry.getBoolean(false)) {
+    //      processLedModeTestInputs();
+    //    } else {
+    //      /* get from robot state  */
+    //      Mode ledMode = state.getMode();
+    //      currentPattern = ledMode.ledPattern;
+    //      applySection = ledMode.ledSection;
+    //    }
 
     // Load the pattern onto the LEDs
     if (!Robot.isSimulation()) {
@@ -103,14 +103,14 @@ public class Leds implements Mechanism {
       LedPatterns pattern = testPattern.getSelected();
       LedPatterns pattern2 = testPattern2.getSelected();
       Animations animation = testAnimation.getSelected();
-//      double timer = testTimer.getDouble(0);
+      //      double timer = testTimer.getDouble(0);
       applySection = testSection.getSelected();
-//      isReversed = testReverse.getBoolean(false);
+      //      isReversed = testReverse.getBoolean(false);
 
       switch (animation) {
-//        case BLINK -> currentPattern = pattern.blink(timer);
-//        case BREATHE -> currentPattern = pattern.breathe(timer);
-//        case SCROLL -> currentPattern = pattern.scroll(timer);
+        //        case BLINK -> currentPattern = pattern.blink(timer);
+        //        case BREATHE -> currentPattern = pattern.breathe(timer);
+        //        case SCROLL -> currentPattern = pattern.scroll(timer);
         case BLEND -> currentPattern = pattern.blend(pattern2.colorPatternOnly());
         case OVERLAY -> currentPattern = pattern.overlayOn(pattern2.colorPatternOnly());
         case BREATHE_BLEND -> currentPattern = pattern.breathe().blend(pattern2.breathe(1.5));
@@ -215,8 +215,7 @@ public class Leds implements Mechanism {
 
     Sections(int start_1, int end_1) {
       if (debug) {
-        System.out.println(
-            "create section " + this + " start_1: " + start_1 + " end_1: " + end_1);
+        System.out.println("create section " + this + " start_1: " + start_1 + " end_1: " + end_1);
       }
       this.buf_view_1 = buffer.createView(start_1, end_1);
       this.buf_view_2 = null;

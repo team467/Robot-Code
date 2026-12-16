@@ -36,23 +36,17 @@ public class AllianceFlipUtil {
         Rotation2d.ZERO.minus(pose.getRotation()));
   }
 
-  /**
-   * Flips a translation to the correct side of the field based on the current alliance color.
-   */
+  /** Flips a translation to the correct side of the field based on the current alliance color. */
   public static Translation2d apply(Translation2d translation) {
     return new Translation2d(applyX(translation.getX()), applyY(translation.getY()));
   }
 
-  /**
-   * Flips a rotation based on the current alliance color.
-   */
+  /** Flips a rotation based on the current alliance color. */
   public static Rotation2d apply(Rotation2d rotation) {
     return shouldFlip() ? rotation.rotateBy(Rotation2d.PI) : rotation;
   }
 
-  /**
-   * Flips a pose to the correct side of the field based on the current alliance color.
-   */
+  /** Flips a pose to the correct side of the field based on the current alliance color. */
   public static Pose2d apply(Pose2d pose) {
     return shouldFlip()
         ? new Pose2d(apply(pose.getTranslation()), apply(pose.getRotation()))

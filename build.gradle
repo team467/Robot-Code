@@ -215,7 +215,7 @@ task(eventDeploy) {
 createVersionFile.dependsOn(eventDeploy)
 
 // Spotless formatting (disabled for 2027 experimental)
-// project.compileJava.dependsOn(spotlessApply)
+project.compileJava.dependsOn(spotlessApply)
 spotless {
     java {
         target fileTree(".") {
@@ -225,7 +225,7 @@ spotless {
             exclude "**/BuildConstants.java"
         }
         toggleOffOn()
-        googleJavaFormat("1.22.0")
+        googleJavaFormat("2.0.0")
         removeUnusedImports()
         trimTrailingWhitespace()
         endWithNewline()

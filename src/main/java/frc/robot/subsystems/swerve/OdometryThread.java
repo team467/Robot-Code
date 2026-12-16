@@ -19,8 +19,7 @@ public class OdometryThread extends Thread {
 
   private static final boolean isCANFD = CANBus.systemcore(CAN_S0.value).isNetworkFD();
   private static OdometryThread instance = null;
-  private final Lock signalsLock =
-      new ReentrantLock();
+  private final Lock signalsLock = new ReentrantLock();
   private final List<DoubleSupplier> genericSignals = new ArrayList<>();
   private final List<Queue<Double>> phoenixQueues = new ArrayList<>();
   private final List<Queue<Double>> genericQueues = new ArrayList<>();

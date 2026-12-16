@@ -19,27 +19,19 @@ import org.wpilib.units.measure.AngularVelocity;
 @Logged
 public class RobotState {
 
-  @Getter
-  static boolean shooterIsShooting = false;
-  @Getter
-  static boolean outtake = false;
-  @Getter
-  static boolean shoot = false;
-  @Getter
-  static boolean intake = false;
-  @Getter
-  static boolean intakeRetract = false;
-  @Getter
-  static AngularVelocity shooterSetpoint = RPM.zero();
+  @Getter static boolean shooterIsShooting = false;
+  @Getter static boolean outtake = false;
+  @Getter static boolean shoot = false;
+  @Getter static boolean intake = false;
+  @Getter static boolean intakeRetract = false;
+  @Getter static AngularVelocity shooterSetpoint = RPM.zero();
 
-  /**
-   * The singleton instance of the RobotState class.
-   */
+  /** The singleton instance of the RobotState class. */
   private static RobotState instance = null;
-  /**
-   * Set by the robot if the batter is less than 9V
-   */
+
+  /** Set by the robot if the batter is less than 9V */
   public boolean lowBatteryAlert = false;
+
   public boolean PoseConfidence = false;
   private Mode mode = Mode.OFF;
 

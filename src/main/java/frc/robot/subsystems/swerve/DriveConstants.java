@@ -15,11 +15,11 @@ public class DriveConstants {
   public static final double wheelBase = 0.5207;
   public static final double driveBaseRadius = Math.hypot(trackWidth / 2.0, wheelBase / 2.0);
   public static final Translation2d[] moduleTranslations =
-      new Translation2d[]{
-          new Translation2d(trackWidth / 2.0, wheelBase / 2.0),
-          new Translation2d(trackWidth / 2.0, -wheelBase / 2.0),
-          new Translation2d(-trackWidth / 2.0, wheelBase / 2.0),
-          new Translation2d(-trackWidth / 2.0, -wheelBase / 2.0)
+      new Translation2d[] {
+        new Translation2d(trackWidth / 2.0, wheelBase / 2.0),
+        new Translation2d(trackWidth / 2.0, -wheelBase / 2.0),
+        new Translation2d(-trackWidth / 2.0, wheelBase / 2.0),
+        new Translation2d(-trackWidth / 2.0, -wheelBase / 2.0)
       };
 
   public static final Rotation2d frontLeftZeroRotation = Rotation2d.fromRadians(0.126 + PI);
@@ -27,8 +27,7 @@ public class DriveConstants {
   public static final Rotation2d backLeftZeroRotation = Rotation2d.fromRadians(-1.630);
   public static final Rotation2d backRightZeroRotation = Rotation2d.fromRadians(-2.072);
 
-  public static final ClosedLoopOutputType driveClosedLoopOutput =
-      ClosedLoopOutputType.Voltage;
+  public static final ClosedLoopOutputType driveClosedLoopOutput = ClosedLoopOutputType.Voltage;
   public static final int driveMotorCurrentLimit = 50;
   public static final double wheelRadiusMeters = Units.inchesToMeters(1.98);
   public static final double driveMotorReduction = 8.16;

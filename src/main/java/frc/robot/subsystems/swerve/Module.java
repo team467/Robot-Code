@@ -13,7 +13,7 @@ public class Module {
   private final ModuleIOInputs inputs = new ModuleIOInputs();
   private final int index;
 
-  private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[]{};
+  private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[] {};
 
   public Module(ModuleIO io, int index) {
     this.io = io;

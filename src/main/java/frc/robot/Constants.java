@@ -91,9 +91,7 @@ public class Constants {
     disableHAL = true;
   }
 
-  /**
-   * Checks whether the robot the correct robot is selected when deploying.
-   */
+  /** Checks whether the robot the correct robot is selected when deploying. */
   static void main(String... args) {
     if (ROBOT_TYPE_OVERRIDE == RobotType.ROBOT_SIMBOT) {
       System.err.println("Cannot deploy, invalid robot selected: " + ROBOT_TYPE_OVERRIDE);

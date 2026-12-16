@@ -26,7 +26,10 @@ public class TunableWatcher implements Runnable {
     tunableWatchers.put(clazz, consumer);
   }
 
-  public static void addTunable(Class<?> parent, String fieldName, String displayName,
+  public static void addTunable(
+      Class<?> parent,
+      String fieldName,
+      String displayName,
       Class<?> type,
       Optional<Unit> unit,
       Object defaultValue) {
@@ -44,29 +47,44 @@ public class TunableWatcher implements Runnable {
 
       if (defaultValue instanceof Measure value) {
         tunables.add(
-            new Tunable(parent, fieldName,
+            new Tunable(
+                parent,
+                fieldName,
                 new LoggedNetworkNumber("/Tunables/" + displayName, value.in(unit.get())),
-                type, unit,
-                setter, defaultValue)
-        );
+                type,
+                unit,
+                setter,
+                defaultValue));
       } else if (defaultValue instanceof Integer) {
         tunables.add(
-            new Tunable(parent, fieldName,
+            new Tunable(
+                parent,
+                fieldName,
                 new LoggedNetworkNumber("/Tunables/" + displayName, (Integer) defaultValue),
-                type, unit,
-                setter, defaultValue));
+                type,
+                unit,
+                setter,
+                defaultValue));
       } else if (defaultValue instanceof Boolean) {
         tunables.add(
-            new Tunable(parent, fieldName,
+            new Tunable(
+                parent,
+                fieldName,
                 new LoggedNetworkBoolean("/Tunables/" + displayName, (Boolean) defaultValue),
-                type, unit,
-                setter, defaultValue));
+                type,
+                unit,
+                setter,
+                defaultValue));
       } else {
         tunables.add(
-            new Tunable(parent, fieldName,
+            new Tunable(
+                parent,
+                fieldName,
                 new LoggedNetworkNumber("/Tunables/" + displayName, (Double) defaultValue),
-                type, unit,
-                setter, defaultValue));
+                type,
+                unit,
+                setter,
+                defaultValue));
       }
     } catch (NoSuchFieldException | IllegalAccessException e) {
       throw new RuntimeException(e);
@@ -123,9 +141,14 @@ public class TunableWatcher implements Runnable {
     public MethodHandle setter;
     public Object value;
 
-    public Tunable(Class<?> parent, String name, LoggedNetworkInput source, Class<?> type,
+    public Tunable(
+        Class<?> parent,
+        String name,
+        LoggedNetworkInput source,
+        Class<?> type,
         Optional<Unit> unit,
-        MethodHandle setter, Object value) {
+        MethodHandle setter,
+        Object value) {
       this.parent = parent;
       this.name = name;
       this.source = source;

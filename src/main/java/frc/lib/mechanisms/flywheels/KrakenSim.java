@@ -21,8 +21,8 @@ public class KrakenSim {
   public KrakenSim(TalonFX kraken, double j, double gearRatio, int numMotors) {
     this.kraken = kraken;
     DCMotor motors = DCMotor.getKrakenX44(numMotors);
-    flywheelSim = new FlywheelSim(
-        Models.flywheelFromPhysicalConstants(motors, j, gearRatio), motors);
+    flywheelSim =
+        new FlywheelSim(Models.flywheelFromPhysicalConstants(motors, j, gearRatio), motors);
 
     Scheduler.getDefault().addPeriodic(this::periodic);
   }
@@ -40,8 +40,9 @@ public class KrakenSim {
     sim.setRotorAcceleration(
         RadiansPerSecond.of(flywheelSim.getAngularVelocity()).times(0.02).in(RPM));
 
-    RoboRioSim.setVInVoltage(BatterySim.calculateDefaultBatteryLoadedVoltage(
-        Math.max(0.0, flywheelSim.getCurrentDraw())));
+    RoboRioSim.setVInVoltage(
+        BatterySim.calculateDefaultBatteryLoadedVoltage(
+            Math.max(0.0, flywheelSim.getCurrentDraw())));
 
     sim.setSupplyVoltage(RoboRioSim.getVInVoltage());
   }

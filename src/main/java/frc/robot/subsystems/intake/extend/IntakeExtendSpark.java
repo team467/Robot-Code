@@ -63,29 +63,33 @@ public class IntakeExtendSpark implements IntakeExtend {
 
   @Override
   public Command extend() {
-    return run(coro -> {
-      while (notAtSetpoint()) {
-        pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
-        coro.yield();
-      }
-    }).named("Intake Extending");
+    return run(
+            coro -> {
+              while (notAtSetpoint()) {
+                pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
+                coro.yield();
+              }
+            })
+        .named("Intake Extending");
   }
 
   @Override
   public Command retract() {
-    return run(coro -> {
-      while (true) {
-        while (!limitSwitch.get()) {
-          extendMotor.setVoltage(HOME_VOLTAGE);
-          coro.yield();
-        }
-        while (limitSwitch.get()) {
-          extendMotor.setVoltage(Volts.zero());
-          extendEncoder.setPosition(0);
-          coro.yield();
-        }
-        coro.yield();
-      }
-    }).named("Intake Retracting");
+    return run(
+            coro -> {
+              while (true) {
+                while (!limitSwitch.get()) {
+                  extendMotor.setVoltage(HOME_VOLTAGE);
+                  coro.yield();
+                }
+                while (limitSwitch.get()) {
+                  extendMotor.setVoltage(Volts.zero());
+                  extendEncoder.setPosition(0);
+                  coro.yield();
+                }
+                coro.yield();
+              }
+            })
+        .named("Intake Retracting");
   }
 }

@@ -5,20 +5,15 @@ import org.wpilib.math.geometry.Rotation2d;
 
 public interface ModuleIO {
 
-  default void updateInputs(ModuleIOInputs inputs) {
-  }
+  default void updateInputs(ModuleIOInputs inputs) {}
 
-  default void setDriveOpenLoop(double output) {
-  }
+  default void setDriveOpenLoop(double output) {}
 
-  default void setTurnOpenLoop(double output) {
-  }
+  default void setTurnOpenLoop(double output) {}
 
-  default void setDriveVelocity(double velocityRadPerSec) {
-  }
+  default void setDriveVelocity(double velocityRadPerSec) {}
 
-  default void setTurnPosition(Rotation2d rotation) {
-  }
+  default void setTurnPosition(Rotation2d rotation) {}
 
   @AutoLog
   class ModuleIOInputs {
@@ -37,8 +32,8 @@ public interface ModuleIO {
 
     public double turnPositionAbsolute = 0.0;
 
-    public double[] odometryTimestamps = new double[]{};
-    public double[] odometryDrivePositionsRad = new double[]{};
-    public Rotation2d[] odometryTurnPositions = new Rotation2d[]{};
+    public double[] odometryTimestamps = new double[] {};
+    public double[] odometryDrivePositionsRad = new double[] {};
+    public Rotation2d[] odometryTurnPositions = new Rotation2d[] {};
   }
 }

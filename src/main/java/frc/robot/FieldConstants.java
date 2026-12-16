@@ -62,12 +62,12 @@ public class FieldConstants {
               Path p =
                   Constants.disableHAL
                       ? Path.of(
-                      "src",
-                      "main",
-                      "deploy",
-                      "apriltags",
-                      fieldType.getJsonFolder(),
-                      name + ".json")
+                          "src",
+                          "main",
+                          "deploy",
+                          "apriltags",
+                          fieldType.getJsonFolder(),
+                          name + ".json")
                       : Path.of(
                           Filesystem.getDeployDirectory().getPath(),
                           "apriltags",
@@ -126,9 +126,7 @@ public class FieldConstants {
     public static final double leftTrenchOpenStart = fieldWidth;
   }
 
-  /**
-   * Hub related constants
-   */
+  /** Hub related constants */
   public static class Hub {
 
     public static final Translation2d blueCenter =
@@ -190,9 +188,7 @@ public class FieldConstants {
         AprilTagLayoutType.OFFICIAL.getLayout().getTagPose(21).get().toPose2d();
   }
 
-  /**
-   * Left Bump related constants
-   */
+  /** Left Bump related constants */
   public static class LeftBump {
 
     // Dimensions
@@ -217,9 +213,7 @@ public class FieldConstants {
     public static final Translation2d oppFarRightCorner = Hub.oppFarLeftCorner;
   }
 
-  /**
-   * Right Bump related constants
-   */
+  /** Right Bump related constants */
   public static class RightBump {
 
     // Dimensions
@@ -244,9 +238,7 @@ public class FieldConstants {
     public static final Translation2d oppFarRightCorner = Hub.oppFarLeftCorner;
   }
 
-  /**
-   * Left Trench related constants
-   */
+  /** Left Trench related constants */
   public static class LeftTrench {
 
     // Dimensions
@@ -291,9 +283,7 @@ public class FieldConstants {
         new Translation3d(LinesVertical.oppHubCenter, 0, openingHeight);
   }
 
-  /**
-   * Tower related constants
-   */
+  /** Tower related constants */
   public static class Tower {
 
     // Dimensions

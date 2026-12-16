@@ -19,8 +19,12 @@ public class PIDFlywheel implements ControlledFlywheel, Mechanism {
   private final Supplier<AngularVelocity> getVelocity;
   private AngularVelocity setpoint;
 
-  public PIDFlywheel(double kp, double kd, double ki,
-      Consumer<Voltage> setVoltage, Supplier<AngularVelocity> getVelocity) {
+  public PIDFlywheel(
+      double kp,
+      double kd,
+      double ki,
+      Consumer<Voltage> setVoltage,
+      Supplier<AngularVelocity> getVelocity) {
     pid = new PIDController(kp, ki, kd);
     this.setVoltage = setVoltage;
     this.getVelocity = getVelocity;
