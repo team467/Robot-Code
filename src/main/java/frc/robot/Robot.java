@@ -187,7 +187,7 @@ public class Robot extends OpModeRobot {
           vision =
               new Vision(drive::addVisionMeasurement);
           leds = new Leds();
-          shooter = new ShooterSpark();
+          shooter = new ShooterSpark((isShooting) -> RobotState.shooterIsShooting = isShooting);
           magicCarpet = new MagicCarpetSpark();
           indexer = new IndexerSpark();
           intake = new Intake(new IntakeExtendSpark());
@@ -200,7 +200,7 @@ public class Robot extends OpModeRobot {
         }
 
         case ROBOT_SIMBOT -> {
-          shooter = new ShooterSpark();
+          shooter = new ShooterSpark((isShooting) -> RobotState.shooterIsShooting = isShooting);
           drive =
               new Drive(
                   new GyroIO() {

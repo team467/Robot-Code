@@ -19,7 +19,8 @@ import org.wpilib.units.measure.AngularVelocity;
 @Logged
 public class RobotState {
 
-  public static boolean shooterIsShooting = false;
+  @Getter
+  static boolean shooterIsShooting = false;
   @Getter
   static boolean outtake = false;
   @Getter
@@ -86,10 +87,10 @@ public class RobotState {
     }
 
     // check combinations of shooter and indexer and intake states
-    if (intake && shooterIsShooting) {
+    if (intake && isShooterIsShooting()) {
       mode = Mode.INTAKING_INDEXING_SHOOTING;
       return;
-    } else if (shooterIsShooting) {
+    } else if (isShooterIsShooting()) {
       mode = Mode.INDEXING_SHOOTING;
       return;
     }

@@ -26,6 +26,7 @@ import frc.lib.mechanisms.flywheels.SparkFlywheelSim;
 import frc.robot.Constants;
 import frc.robot.Constants.RobotType;
 import frc.robot.RobotState;
+import java.util.function.Consumer;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.StateMachine;
 import org.wpilib.command3.StateMachine.State;
@@ -41,8 +42,11 @@ public class ShooterSpark implements Shooter, Mechanism {
   private final SparkMax bottomLeftMotor;
   private final SparkMax bottomRightMotor;
   private final SparkClosedLoopController controller;
+  private final Consumer<Boolean> shooterIsSettingSetter;
 
-  public ShooterSpark() {
+  public ShooterSpark(Consumer<Boolean> shooterIsSettingSetter) {
+    this.shooterIsSettingSetter = shooterIsSettingSetter;
+
     topLeftMotor = new SparkMax(CAN_D0, shooterTopLeftMotorCanId, MotorType.kBrushless);
     topRightMotor = new SparkMax(CAN_D0, shooterTopRightMotorCanId, MotorType.kBrushless);
     bottomLeftMotor = new SparkMax(CAN_D0, shooterBottomLeftMotorCanId, MotorType.kBrushless);
@@ -121,7 +125,7 @@ public class ShooterSpark implements Shooter, Mechanism {
       }
     }).named("Shooter Shoot"));
 
-    idle.switchTo(speedingUp).when(() -> RobotState.isShoot());
+    idle.switchTo(speedingUp).when(RobotState::isShoot);
 
     speedingUp.switchTo(idle).when(() -> !RobotState.isShoot());
     speedingUp.switchTo(shooting).whenComplete();
@@ -129,8 +133,8 @@ public class ShooterSpark implements Shooter, Mechanism {
     shooting.switchTo(idle).when(() -> !RobotState.isShoot());
     shooting.switchTo(speedingUp).whenComplete();
 
-    shooting.onEnter(() -> RobotState.shooterIsShooting = true);
-    shooting.onExit(() -> RobotState.shooterIsShooting = false);
+    shooting.onEnter(() -> shooterIsSettingSetter.accept(true));
+    shooting.onExit(() -> shooterIsSettingSetter.accept(false));
 
     machine.setInitialState(idle);
 

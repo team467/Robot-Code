@@ -48,18 +48,18 @@ public class MagicCarpetSpark implements MagicCarpet {
       }
     }).named("Magic Carpet Reverse"));
 
-    idle.switchTo(run).when(() -> RobotState.isIntake() || RobotState.shooterIsShooting);
+    idle.switchTo(run).when(() -> RobotState.isIntake() || RobotState.isShooterIsShooting());
     idle.switchTo(reverse).when(RobotState::isOuttake);
 
-    run.switchTo(idle).when(() -> !RobotState.isIntake() && !RobotState.shooterIsShooting);
+    run.switchTo(idle).when(() -> !RobotState.isIntake() && !RobotState.isShooterIsShooting());
     run.switchTo(reverse).when(RobotState::isOuttake);
 
     reverse.switchTo(idle)
-        .when(() -> !RobotState.isIntake() && !RobotState.shooterIsShooting
+        .when(() -> !RobotState.isIntake() && !RobotState.isShooterIsShooting()
             && !RobotState.isOuttake());
     reverse.switchTo(run)
         .when(() -> !RobotState.isOuttake() && (RobotState.isIntake()
-            || RobotState.shooterIsShooting));
+            || RobotState.isShooterIsShooting()));
 
     machine.setInitialState(idle);
 
