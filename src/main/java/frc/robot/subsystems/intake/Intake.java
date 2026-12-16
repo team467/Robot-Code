@@ -33,7 +33,8 @@ public class Intake {
             INTAKE_VOLTS);
     this.extend = extend;
 
-    if (Constants.getRobot() == RobotType.ROBOT_SIMBOT) {}
+    if (Constants.getRobot() == RobotType.ROBOT_SIMBOT) {
+    }
   }
 
   public StateMachine stateMachine() {
@@ -73,30 +74,30 @@ public class Intake {
                     })
                 .named("Intake Outtaking"));
 
-    idling.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
-    idling.switchTo(intaking).when(() -> RobotState.isIntake());
-    idling.switchTo(outtaking).when(() -> RobotState.isOuttake());
+    idling.switchTo(retracting).when(RobotState::isIntakeRetract);
+    idling.switchTo(intaking).when(RobotState::isIntake);
+    idling.switchTo(outtaking).when(RobotState::isOuttake);
 
     retracting
         .switchTo(idling)
         .when(() ->
             !RobotState.isIntake() && !RobotState.isOuttake() && !RobotState.isIntakeRetract());
-    retracting.switchTo(intaking).when(() -> RobotState.isIntake());
-    retracting.switchTo(outtaking).when(() -> RobotState.isOuttake());
+    retracting.switchTo(intaking).when(RobotState::isIntake);
+    retracting.switchTo(outtaking).when(RobotState::isOuttake);
 
     intaking
         .switchTo(idling)
         .when(() ->
             !RobotState.isIntake() && !RobotState.isOuttake() && !RobotState.isIntakeRetract());
-    intaking.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
-    intaking.switchTo(outtaking).when(() -> RobotState.isOuttake());
+    intaking.switchTo(retracting).when(RobotState::isIntakeRetract);
+    intaking.switchTo(outtaking).when(RobotState::isOuttake);
 
     outtaking
         .switchTo(idling)
         .when(() ->
             !RobotState.isIntake() && !RobotState.isOuttake() && !RobotState.isIntakeRetract());
-    outtaking.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
-    outtaking.switchTo(intaking).when(() -> RobotState.isIntake());
+    outtaking.switchTo(retracting).when(RobotState::isIntakeRetract);
+    outtaking.switchTo(intaking).when(RobotState::isIntake);
 
     machine.setInitialState(retracting);
 

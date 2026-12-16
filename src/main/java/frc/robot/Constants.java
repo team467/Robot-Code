@@ -6,11 +6,9 @@ import java.io.IOException;
 import java.util.Map;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.math.util.Units;
 
 public class Constants {
 
-  public static final double SLOW_SPEED = Units.inchesToMeters(20);
   public static final boolean tuningMode = false;
   public static final Map<RobotType, String> logFolders =
       Map.of(
@@ -49,7 +47,7 @@ public class Constants {
     if (ROBOT_TYPE_OVERRIDE != null) {
       return ROBOT_TYPE_OVERRIDE;
     }
-    RobotType robot = null;
+    RobotType robot;
 
     try (FileReader reader = new FileReader(ROBOT_FILENAME)) {
       BufferedReader br = new BufferedReader(reader);
@@ -91,7 +89,9 @@ public class Constants {
     disableHAL = true;
   }
 
-  /** Checks whether the robot the correct robot is selected when deploying. */
+  /**
+   * Checks whether the robot the correct robot is selected when deploying.
+   */
   static void main(String... args) {
     if (ROBOT_TYPE_OVERRIDE == RobotType.ROBOT_SIMBOT) {
       System.err.println("Cannot deploy, invalid robot selected: " + ROBOT_TYPE_OVERRIDE);

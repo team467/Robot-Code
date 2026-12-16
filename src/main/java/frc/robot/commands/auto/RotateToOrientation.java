@@ -14,11 +14,9 @@ import org.wpilib.math.util.Units;
 public class RotateToOrientation {
 
   private static final double THETA_TOLERANCE = Units.degreesToRadians(1.0);
-  private static final double DRIVE_TOLERANCE = 0.005;
   private final ProfiledPIDController thetaController =
       new ProfiledPIDController( // TODO: Tune this
           2.5, 0, .01, new Constraints(Units.degreesToRadians(360), Units.degreesToRadians(720.0)));
-  private Rotation2d targetPose;
 
   public RotateToOrientation() {
     thetaController.enableContinuousInput(-Math.PI, Math.PI);
@@ -28,7 +26,7 @@ public class RotateToOrientation {
     return drive
         .run(coro -> {
           Pose2d currentPose = drive.getPose();
-          targetPose = rotationSupplier.get();
+          Rotation2d targetPose = rotationSupplier.get();
           Logger.recordOutput("RotateToOrientation/TargetPose", targetPose);
           thetaController.enableContinuousInput(-Math.PI, Math.PI);
           thetaController.setTolerance(THETA_TOLERANCE);
