@@ -81,12 +81,12 @@ import org.wpilib.util.Alert.Level;
 @Logged
 public class Robot extends OpModeRobot {
 
+  private static final double canErrorTimeThreshold = 0.5; // Seconds to disable alert
   private final Pose2d BBumpClosePose =
       new Pose2d(4.415811061859131, 5.599213600158691, new Rotation2d());
   private final Pose2d BBumpFarPose =
       new Pose2d(11.334761619567871, 5.599213600158691, new Rotation2d());
   private final double FRONT_HUB_OFFSET = inchesToMeters(58.0);
-  private static final double canErrorTimeThreshold = 0.5; // Seconds to disable alert
   private final Timer canInitialErrorTimer = new Timer();
   private final Timer canErrorTimer = new Timer();
   private final Alert canErrorAlert =
@@ -97,6 +97,10 @@ public class Robot extends OpModeRobot {
           Level.MEDIUM);
   // Controller
   private final CommandGamepad driverController = new CommandGamepad(0);
+  private final Zone zone1;
+  private final Zone zone2;
+  private final Zone zone3;
+  private final Zone zone4;
   // Subsystems
   private Intake intake = null;
   private Drive drive;
@@ -105,10 +109,6 @@ public class Robot extends OpModeRobot {
   private MagicCarpet magicCarpet;
   private Indexer indexer;
   private Shooter shooter = null;
-  private final Zone zone1;
-  private final Zone zone2;
-  private final Zone zone3;
-  private final Zone zone4;
 
   /**
    * This function is run when the robot is first started up and should be used for any
@@ -388,7 +388,7 @@ public class Robot extends OpModeRobot {
   private void zoneBasedShooter() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    RobotState.shooterSetpoint = switch (getCurrentZone()) {
+    RobotState.isShoot()erSetpoint = switch (getCurrentZone()) {
       case NONE -> RPM.zero();
       case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
       case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
@@ -409,7 +409,7 @@ public class Robot extends OpModeRobot {
               .getDistance(drive.getPose().getTranslation())));
     };
 
-    RobotState.shoot = true;
+    RobotState.isShoot() = true;
   }
 
   private Command zoneBasedAim() {
@@ -450,58 +450,58 @@ public class Robot extends OpModeRobot {
   }
 
   public void stopOuttake() {
-    RobotState.outtake = false;
+    RobotState.isOuttake() = false;
   }
 
   public void outtake() {
-    RobotState.outtake = true;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    RobotState.shoot = false;
+    RobotState.isOuttake() = true;
+    RobotState.isIntake() = false;
+    RobotState.isIntakeRetract() = false;
+    RobotState.isShoot() = false;
   }
 
   public void intake() {
-    RobotState.outtake = false;
-    RobotState.intake = true;
-    RobotState.intakeRetract = false;
+    RobotState.isOuttake() = false;
+    RobotState.isIntake() = true;
+    RobotState.isIntakeRetract() = false;
   }
 
   public void stopIntaking() {
-    RobotState.intake = false;
+    RobotState.isIntake() = false;
   }
 
   public void shoot() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
+    RobotState.isOuttake() = false;
+    RobotState.isIntake() = false;
+    RobotState.isIntakeRetract() = false;
     Scheduler.getDefault().schedule(zoneBasedAim());
     zoneBasedShooter();
   }
 
   public void stopShooting() {
-    RobotState.shoot = false;
+    RobotState.isShoot() = false;
   }
 
   public void shootManual() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
+    RobotState.isOuttake() = false;
+    RobotState.isIntake() = false;
+    RobotState.isIntakeRetract() = false;
     spinUpShooterHub();
   }
 
   private void spinUpShooterHub() {
-    RobotState.shoot = true;
-    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
+    RobotState.isShoot() = true;
+    RobotState.isShoot()erSetpoint = CLOSE_HUB_SHOOTER_RPM;
   }
 
   public void retractIntake() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = true;
+    RobotState.isOuttake() = false;
+    RobotState.isIntake() = false;
+    RobotState.isIntakeRetract() = true;
   }
 
   public void stopRetractingIntake() {
-    RobotState.intakeRetract = false;
+    RobotState.isIntakeRetract() = false;
   }
 
   public void driveToHub() {
@@ -538,14 +538,6 @@ public class Robot extends OpModeRobot {
                         .transformBy(ShooterConstants.kShooterOffsetFromRobotCenter)
                         .getTranslation())
                 .getAngle().get()));
-  }
-
-  private enum ZoneId {
-    NONE,
-    ZONE_1,
-    ZONE_2,
-    ZONE_3,
-    ZONE_4
   }
 
   /**
@@ -592,5 +584,13 @@ public class Robot extends OpModeRobot {
 
   public void initPose(Pose2d pose) {
     drive.setPose(pose);
+  }
+
+  private enum ZoneId {
+    NONE,
+    ZONE_1,
+    ZONE_2,
+    ZONE_3,
+    ZONE_4
   }
 }

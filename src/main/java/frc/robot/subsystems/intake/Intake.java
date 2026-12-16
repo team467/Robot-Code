@@ -56,24 +56,27 @@ public class Intake {
       }
     }).named("Intake Outtaking"));
 
-    idling.switchTo(retracting).when(() -> RobotState.intakeRetract);
-    idling.switchTo(intaking).when(() -> RobotState.intake);
-    idling.switchTo(outtaking).when(() -> RobotState.outtake);
+    idling.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
+    idling.switchTo(intaking).when(() -> RobotState.isIntake());
+    idling.switchTo(outtaking).when(() -> RobotState.isOuttake());
 
     retracting.switchTo(idling)
-        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
-    retracting.switchTo(intaking).when(() -> RobotState.intake);
-    retracting.switchTo(outtaking).when(() -> RobotState.outtake);
+        .when(() -> !RobotState.isIntake() && !RobotState.isOuttake()
+            && !RobotState.isIntakeRetract());
+    retracting.switchTo(intaking).when(() -> RobotState.isIntake());
+    retracting.switchTo(outtaking).when(() -> RobotState.isOuttake());
 
     intaking.switchTo(idling)
-        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
-    intaking.switchTo(retracting).when(() -> RobotState.intakeRetract);
-    intaking.switchTo(outtaking).when(() -> RobotState.outtake);
+        .when(() -> !RobotState.isIntake() && !RobotState.isOuttake()
+            && !RobotState.isIntakeRetract());
+    intaking.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
+    intaking.switchTo(outtaking).when(() -> RobotState.isOuttake());
 
     outtaking.switchTo(idling)
-        .when(() -> !RobotState.intake && !RobotState.outtake && !RobotState.intakeRetract);
-    outtaking.switchTo(retracting).when(() -> RobotState.intakeRetract);
-    outtaking.switchTo(intaking).when(() -> RobotState.intake);
+        .when(() -> !RobotState.isIntake() && !RobotState.isOuttake()
+            && !RobotState.isIntakeRetract());
+    outtaking.switchTo(retracting).when(() -> RobotState.isIntakeRetract());
+    outtaking.switchTo(intaking).when(() -> RobotState.isIntake());
 
     machine.setInitialState(retracting);
 

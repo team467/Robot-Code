@@ -110,23 +110,23 @@ public class ShooterSpark implements Shooter, Mechanism {
     ).named("Shooter Idle"));
     State speedingUp = machine.addState(run(coro -> {
       while (!controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(RobotState.shooterSetpoint.in(RPM), ControlType.kVelocity);
+        controller.setSetpoint(RobotState.isShoot()erSetpoint.in(RPM), ControlType.kVelocity);
         coro.yield();
       }
     }).named("Shooter Speed Up"));
     State shooting = machine.addState(run(coro -> {
       while (controller.isAtSetpoint().get(false)) {
-        controller.setSetpoint(RobotState.shooterSetpoint.in(RPM), ControlType.kVelocity);
+        controller.setSetpoint(RobotState.isShoot()erSetpoint.in(RPM), ControlType.kVelocity);
         coro.yield();
       }
     }).named("Shooter Shoot"));
 
-    idle.switchTo(speedingUp).when(() -> RobotState.shoot);
+    idle.switchTo(speedingUp).when(() -> RobotState.isShoot());
 
-    speedingUp.switchTo(idle).when(() -> !RobotState.shoot);
+    speedingUp.switchTo(idle).when(() -> !RobotState.isShoot());
     speedingUp.switchTo(shooting).whenComplete();
 
-    shooting.switchTo(idle).when(() -> !RobotState.shoot);
+    shooting.switchTo(idle).when(() -> !RobotState.isShoot());
     shooting.switchTo(speedingUp).whenComplete();
 
     shooting.onEnter(() -> RobotState.shooterIsShooting = true);

@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.RPM;
 
 import frc.robot.subsystems.leds.LedPatterns;
 import frc.robot.subsystems.leds.Leds.Sections;
+import lombok.Getter;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.epilogue.Logged;
@@ -18,12 +19,18 @@ import org.wpilib.units.measure.AngularVelocity;
 @Logged
 public class RobotState {
 
-  public static boolean outtake = false;
-  public static boolean shoot = false;
-  public static boolean intake = false;
-  public static boolean intakeRetract = false;
-  public static AngularVelocity shooterSetpoint = RPM.zero();
   public static boolean shooterIsShooting = false;
+  @Getter
+  static boolean outtake = false;
+  @Getter
+  static boolean shoot = false;
+  @Getter
+  static boolean intake = false;
+  @Getter
+  static boolean intakeRetract = false;
+  @Getter
+  static AngularVelocity shooterSetpoint = RPM.zero();
+
   /**
    * The singleton instance of the RobotState class.
    */

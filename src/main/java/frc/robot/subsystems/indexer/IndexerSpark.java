@@ -51,13 +51,14 @@ public class IndexerSpark implements Indexer {
     );
 
     idle.switchTo(indexing).when(() -> RobotState.shooterIsShooting);
-    idle.switchTo(reversing).when(() -> RobotState.outtake);
+    idle.switchTo(reversing).when(() -> RobotState.isOuttake());
 
-    indexing.switchTo(idle).when(() -> !RobotState.shooterIsShooting && !RobotState.outtake);
-    indexing.switchTo(reversing).when(() -> RobotState.outtake);
+    indexing.switchTo(idle).when(() -> !RobotState.shooterIsShooting && !RobotState.isOuttake());
+    indexing.switchTo(reversing).when(() -> RobotState.isOuttake());
 
-    reversing.switchTo(idle).when(() -> !RobotState.outtake && !RobotState.shooterIsShooting);
-    reversing.switchTo(indexing).when(() -> !RobotState.outtake && RobotState.shooterIsShooting);
+    reversing.switchTo(idle).when(() -> !RobotState.isOuttake() && !RobotState.shooterIsShooting);
+    reversing.switchTo(indexing)
+        .when(() -> !RobotState.isOuttake() && RobotState.shooterIsShooting);
 
     machine.setInitialState(idle);
 
