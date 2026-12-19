@@ -9,20 +9,24 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkMaxConfig;
-import org.wpilib.command3.Mechanism;
+import frc.lib.SubsystemBase;
+import org.wpilib.command3.Command;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
 
 @Logged
-public class SparkFlywheel implements ReversibleFlywheel, Mechanism {
+public class SparkFlywheel extends SubsystemBase {
 
   private final SparkMax spark;
+  private final String name;
   private Voltage runVolts;
 
-  public SparkFlywheel(
+  public SparkFlywheel(String name,
       CANPort canPort, int port, boolean invert, Voltage voltage, Current currentLimit) {
+    this.name = name;
+
     spark = new SparkMax(canPort, port, MotorType.kBrushless);
 
     SparkMaxConfig config = new SparkMaxConfig();
@@ -54,18 +58,16 @@ public class SparkFlywheel implements ReversibleFlywheel, Mechanism {
     runVolts = voltage;
   }
 
-  @Override
-  public void run() {
-    spark.setVoltage(runVolts.in(Volts));
+  public Command run() {
+    return run(_ ->
+        spark.setVoltage(runVolts.in(Volts))).named(name + " Run");
   }
 
-  @Override
-  public void reverse() {
-    spark.setVoltage(-runVolts.in(Volts));
+  public Command reverse() {
+    return run(_ -> spark.setVoltage(-runVolts.in(Volts))).named(name + " Reverse");
   }
 
-  @Override
-  public void stop() {
-    spark.setVoltage(Volts.zero());
+  public Command stop() {
+    return run(_ -> spark.setVoltage(Volts.zero())).named(name + "Stop");
   }
 }

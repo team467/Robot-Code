@@ -1,10 +1,17 @@
 package frc.robot.subsystems.indexer;
 
-import org.wpilib.command3.StateMachine;
+import static frc.robot.subsystems.indexer.IndexerConstants.FEEDUP_VOLT;
+import static org.wpilib.units.Units.Amps;
+
+import frc.lib.mechanisms.flywheels.SparkFlywheel;
+import frc.robot.Schematic;
 import org.wpilib.epilogue.Logged;
+import org.wpilib.hardware.bus.CANPort;
 
 @Logged
-public interface Indexer {
+public class Indexer extends SparkFlywheel {
 
-  StateMachine stateMachine();
+  Indexer() {
+    super("Indexer", CANPort.CAN_D0, Schematic.indexerFeedupCanId, false, FEEDUP_VOLT, Amps.of(12));
+  }
 }
