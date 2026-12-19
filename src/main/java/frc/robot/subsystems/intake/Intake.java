@@ -21,7 +21,7 @@ public class Intake extends SubsystemBase {
   private final KrakenFlywheel rollers;
   private final IntakeExtend extend;
 
-  public Intake(IntakeExtend extend) {
+  public Intake() {
     this.rollers =
         new KrakenFlywheel(
             "Intake Rollers",
@@ -30,7 +30,7 @@ public class Intake extends SubsystemBase {
             InvertedValue.CounterClockwise_Positive,
             INTAKE_ROLLERS_MOTOR_CURRENT_LIMIT,
             INTAKE_VOLTS);
-    this.extend = extend;
+    this.extend = new IntakeExtend();
 
     if (Constants.getRobot() == RobotType.ROBOT_SIMBOT) {
     }
