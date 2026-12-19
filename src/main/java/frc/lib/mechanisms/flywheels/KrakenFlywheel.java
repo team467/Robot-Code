@@ -10,15 +10,17 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import org.wpilib.command3.Mechanism;
+import frc.lib.SubsystemBase;
+import org.wpilib.command3.Command;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
 
 @Logged
-public class KrakenFlywheel implements ReversibleFlywheel, Mechanism {
+public class KrakenFlywheel extends SubsystemBase {
 
+  private final String name;
   private final TalonFX kraken;
 
   private final StatusSignal<Voltage> appliedVolts;
@@ -27,12 +29,13 @@ public class KrakenFlywheel implements ReversibleFlywheel, Mechanism {
   private final Voltage volts;
 
   public KrakenFlywheel(
-      String subsystemName,
+      String name,
       CANPort can,
       int port,
       InvertedValue invertedValue,
       Current currentLimit,
       Voltage volts) {
+    this.name = name;
     this.volts = volts;
 
     kraken =
@@ -60,18 +63,15 @@ public class KrakenFlywheel implements ReversibleFlywheel, Mechanism {
     BaseStatusSignal.setUpdateFrequencyForAll(50.0, appliedVolts, current);
   }
 
-  @Override
-  public void reverse() {
-    kraken.setVoltage(volts.times(-1));
+  public Command reverse() {
+    return run(_ -> kraken.setVoltage(volts.times(-1))).named(name + " Reverse");
   }
 
-  @Override
-  public void run() {
-    kraken.setVoltage(volts);
+  public Command run() {
+    return run(_ -> kraken.setVoltage(volts)).named(name + " Run");
   }
 
-  @Override
-  public void stop() {
-    kraken.setVoltage(Volts.zero());
+  public Command stop() {
+    return run(_ -> kraken.setVoltage(Volts.zero())).named(name + " Stop");
   }
 }

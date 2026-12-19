@@ -1,4 +1,4 @@
-package frc.robot.subsystems.intake.extend;
+package frc.robot.subsystems.intake;
 
 import static frc.robot.Schematic.intakeExtendCanId;
 import static frc.robot.subsystems.intake.IntakeConstants.EXTEND_LIMIT_ID;
@@ -20,21 +20,21 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkMaxConfig;
-import frc.robot.subsystems.intake.IntakeConstants;
+import frc.lib.SubsystemBase;
 import org.wpilib.command3.Command;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.discrete.DigitalInput;
 
 @Logged
-public class IntakeExtendSpark implements IntakeExtend {
+public class IntakeExtend extends SubsystemBase {
 
   private final SparkMax extendMotor;
   private final RelativeEncoder extendEncoder;
   private final SparkClosedLoopController pidController;
   private final DigitalInput limitSwitch;
 
-  public IntakeExtendSpark() {
+  public IntakeExtend() {
     extendMotor = new SparkMax(CANPort.CAN_D0, intakeExtendCanId, MotorType.kBrushless);
 
     pidController = extendMotor.getClosedLoopController();
@@ -61,35 +61,33 @@ public class IntakeExtendSpark implements IntakeExtend {
         .equals(Rotations.of(IntakeConstants.EXTEND_POS));
   }
 
-  @Override
   public Command extend() {
     return run(
-            coro -> {
-              while (notAtSetpoint()) {
-                pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
-                coro.yield();
-              }
-            })
+        coro -> {
+          while (notAtSetpoint()) {
+            pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
+            coro.yield();
+          }
+        })
         .named("Intake Extending");
   }
 
-  @Override
   public Command retract() {
     return run(
-            coro -> {
-              while (true) {
-                while (!limitSwitch.get()) {
-                  extendMotor.setVoltage(HOME_VOLTAGE);
-                  coro.yield();
-                }
-                while (limitSwitch.get()) {
-                  extendMotor.setVoltage(Volts.zero());
-                  extendEncoder.setPosition(0);
-                  coro.yield();
-                }
-                coro.yield();
-              }
-            })
+        coro -> {
+          while (true) {
+            while (!limitSwitch.get()) {
+              extendMotor.setVoltage(HOME_VOLTAGE);
+              coro.yield();
+            }
+            while (limitSwitch.get()) {
+              extendMotor.setVoltage(Volts.zero());
+              extendEncoder.setPosition(0);
+              coro.yield();
+            }
+            coro.yield();
+          }
+        })
         .named("Intake Retracting");
   }
 }
