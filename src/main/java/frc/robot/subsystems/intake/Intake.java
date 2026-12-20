@@ -9,9 +9,7 @@ import frc.lib.SubsystemBase;
 import frc.lib.motors.Motor;
 import frc.lib.motors.SparkMaxMotor;
 import frc.lib.motors.TalonFXMotor;
-import frc.robot.RobotState;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.StateMachine;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.discrete.DigitalInput;
@@ -24,9 +22,16 @@ public class Intake extends SubsystemBase {
   private final SparkMaxMotor extend = new SparkMaxMotor(IntakeConstants.extend());
   private final DigitalInput limitSwitch = new DigitalInput(IntakeConstants.EXTEND_LIMIT_ID);
 
+  @Logged(name = "Homed")
+  private boolean homed = false;
+
+  @Logged(name = "Intaking")
+  private boolean intaking = false;
+
   public Intake() {
     rollers.retuneOn(IntakeConstants.class, IntakeConstants::rollers);
     extend.retuneOn(IntakeConstants.class, IntakeConstants::extend);
+    setDefaultCommand(idle());
   }
 
   @Logged(name = "Retracted")
@@ -43,10 +48,20 @@ public class Intake extends SubsystemBase {
     return extend.getControlMode() == Motor.ControlMode.POSITION && extend.atSetpoint();
   }
 
+  /** True once retract() has found the limit switch and zeroed the arm. */
+  public boolean isHomed() {
+    return homed;
+  }
+
+  public boolean isIntaking() {
+    return intaking;
+  }
+
   /** Drives in until the limit switch, zeroes, then holds still. */
   public Command retract() {
     return run(
             coro -> {
+              intaking = false;
               rollers.stop();
               while (!isRetracted()) {
                 extend.setVoltage(HOME_VOLTS);
@@ -54,14 +69,17 @@ public class Intake extends SubsystemBase {
               }
               extend.stop();
               extend.resetPosition(Rotations.zero());
+              homed = true;
               coro.park();
             })
         .named("Intake Retract");
   }
 
+  /** Default command, everything off and the arm stays wherever it is. */
   public Command idle() {
     return runRepeatedly(
             () -> {
+              intaking = false;
               rollers.stop();
               extend.stop();
             })
@@ -71,6 +89,7 @@ public class Intake extends SubsystemBase {
   public Command intake() {
     return runRepeatedly(
             () -> {
+              intaking = true;
               extend.setPosition(EXTEND_POS);
               rollers.setVoltage(INTAKE_VOLTS);
             })
@@ -81,6 +100,7 @@ public class Intake extends SubsystemBase {
   public Command outtake() {
     return runRepeatedly(
             () -> {
+              intaking = false;
               extend.setPosition(EXTEND_POS);
               if (isExtended()) {
                 rollers.setVoltage(INTAKE_VOLTS.times(-1));
@@ -89,32 +109,5 @@ public class Intake extends SubsystemBase {
               }
             })
         .named("Intake Outtaking");
-  }
-
-  public StateMachine stateMachine() {
-    StateMachine machine = new StateMachine("Intake");
-
-    var idling = machine.addState(idle());
-    var retracting = machine.addState(retract());
-    var intaking = machine.addState(intake());
-    var outtaking = machine.addState(outtake());
-
-    idling.switchTo(retracting).when(RobotState::isIntakeRetract);
-    idling.switchTo(intaking).when(RobotState::isIntake);
-    idling.switchTo(outtaking).when(RobotState::isOuttake);
-
-    retracting.switchTo(intaking).when(RobotState::isIntake);
-    retracting.switchTo(outtaking).when(RobotState::isOuttake);
-
-    intaking.switchTo(outtaking).when(RobotState::isOuttake);
-    intaking.switchTo(retracting).when(RobotState::isIntakeRetract);
-    intaking.switchTo(idling).when(() -> !RobotState.isIntake());
-
-    outtaking.switchTo(intaking).when(() -> !RobotState.isOuttake() && RobotState.isIntake());
-    outtaking.switchTo(retracting).when(RobotState::isIntakeRetract);
-    outtaking.switchTo(idling).when(() -> !RobotState.isOuttake());
-
-    machine.setInitialState(retracting);
-    return machine;
   }
 }

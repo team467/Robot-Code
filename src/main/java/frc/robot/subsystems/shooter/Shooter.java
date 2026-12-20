@@ -5,11 +5,10 @@ import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.RPM;
 
 import frc.lib.SubsystemBase;
+import frc.lib.motors.Motor;
 import frc.lib.motors.SparkMaxMotor;
-import frc.robot.RobotState;
-import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.StateMachine;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
@@ -19,15 +18,10 @@ import org.wpilib.units.measure.Distance;
 public class Shooter extends SubsystemBase {
 
   private final SparkMaxMotor flywheel = new SparkMaxMotor(ShooterConstants.motor());
-  private final Consumer<Boolean> shooterIsShootingSetter;
 
-  /**
-   * @param shooterIsShootingSetter gets told when we're up to speed so the indexer/carpet know to
-   *     feed
-   */
-  public Shooter(Consumer<Boolean> shooterIsShootingSetter) {
-    this.shooterIsShootingSetter = shooterIsShootingSetter;
+  public Shooter() {
     flywheel.retuneOn(ShooterConstants.class, ShooterConstants::motor);
+    setDefaultCommand(stop());
   }
 
   /** Shooter regression, distance to hub -> RPM. */
@@ -37,58 +31,33 @@ public class Shooter extends SubsystemBase {
     return velocity.gt(MAX_RPM) ? MAX_RPM : velocity;
   }
 
+  @Logged(name = "Spinning")
+  public boolean isSpinning() {
+    return flywheel.getControlMode() == Motor.ControlMode.VELOCITY;
+  }
+
   @Logged(name = "At Speed")
   public boolean atSpeed() {
-    return flywheel.atSetpoint();
+    return isSpinning() && flywheel.atSetpoint();
   }
 
   public Command stop() {
     return runRepeatedly(flywheel::stop).named("Shooter Idle");
   }
 
-  /** Spins up to whatever RobotState wants, finishes once we're at speed. */
-  public Command spinUp() {
+  /**
+   * Spins up and holds speed until canceled. The setpoint is grabbed once at the start so it doesnt
+   * jump around while we aim.
+   */
+  public Command spinUp(Supplier<AngularVelocity> setpoint) {
     return run(
             coro -> {
-              do {
-                flywheel.setVelocity(RobotState.getShooterSetpoint());
-                coro.yield();
-              } while (!atSpeed());
-            })
-        .named("Shooter Spin Up");
-  }
-
-  /** Holds speed while shooting, finishes if we drop out of tolerance. */
-  public Command shoot() {
-    return run(
-            coro -> {
-              while (atSpeed()) {
-                flywheel.setVelocity(RobotState.getShooterSetpoint());
+              AngularVelocity target = setpoint.get();
+              while (true) {
+                flywheel.setVelocity(target);
                 coro.yield();
               }
             })
-        .named("Shooter Shoot");
-  }
-
-  public StateMachine stateMachine() {
-    StateMachine machine = new StateMachine("Shooter");
-
-    var idle = machine.addState(stop());
-    var spinningUp = machine.addState(spinUp());
-    var shooting = machine.addState(shoot());
-
-    idle.switchTo(spinningUp).when(RobotState::isShoot);
-
-    spinningUp.switchTo(idle).when(() -> !RobotState.isShoot());
-    spinningUp.switchTo(shooting).whenComplete();
-
-    shooting.switchTo(idle).when(() -> !RobotState.isShoot());
-    shooting.switchTo(spinningUp).whenComplete();
-
-    shooting.onEnter(() -> shooterIsShootingSetter.accept(true));
-    shooting.onExit(() -> shooterIsShootingSetter.accept(false));
-
-    machine.setInitialState(idle);
-    return machine;
+        .named("Shooter Spin Up");
   }
 }
