@@ -1,78 +1,82 @@
 plugins {
-    id "java"
-    id "edu.wpi.first.GradleRIO" version "2026.2.1"
+    id "application"
+    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
     id "com.peterabeles.gversion" version "1.10"
     id "com.diffplug.spotless" version "6.25.0"
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
+wpi.maven.useLocal = false
+wpi.maven.useDevelopment = true
 
-def ROBOT_MAIN_CLASS = "frc.robot.Main"
+def ROBOT_MAIN_CLASS = 'frc.robot.Main'
+
+wpi.versions.wpilibVersion = providers.gradleProperty('wpilibVersion').orElse('2027.0.0-alpha-8').get()
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
 
 // Define my targets (RoboRIO) and artifacts (deployable files)
 // This is added by GradleRIO's backing project DeployUtils.
-deploy {
-    targets {
-        roborio(getTargetTypeClass('RoboRIO')) {
-            // Team number is loaded either from the .wpilib/wpilib_preferences.json
-            // or from command line. If not found an exception will be thrown.
-            // You can use getTeamOrDefault(team) instead of getTeamNumber if you
-            // want to store a team number in this file.
-            team = project.frc.getTeamNumber()
-            debug = project.frc.getDebugOrDefault(false)
+def roborioTargetType = deploy.getTargetTypeClass('RoboRIO')
+def deployArtifact = null
+if (roborioTargetType != null) {
+    deploy {
+        targets {
+            roborio(roborioTargetType) {
+                // Team number is loaded either from the .wpilib/wpilib_preferences.json
+                // or from command line. If not found an exception will be thrown.
+                // You can use getTeamOrDefault(team) instead of getTeamNumber if you
+                // want to store a team number in this file.
+                team = project.frc.getTeamNumber()
+                debug = project.frc.getDebugOrDefault(false)
 
-            artifacts {
-                // First part is artifact name, 2nd is artifact type
-                // getTargetTypeClass is a shortcut to get the class type using a string
+                artifacts {
+                    // First part is artifact name, 2nd is artifact type
+                    // getTargetTypeClass is a shortcut to get the class type using a string
 
-                frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
-                    jvmArgs.add("-XX:+UnlockExperimentalVMOptions")
-                    jvmArgs.add("-XX:GCTimeRatio=5")
-                    jvmArgs.add("-XX:+UseSerialGC")
-                    jvmArgs.add("-XX:MaxGCPauseMillis=50")
+                    frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
+                        jvmArgs.add("-XX:+UnlockExperimentalVMOptions")
+                        jvmArgs.add("-XX:GCTimeRatio=5")
+                        jvmArgs.add("-XX:+UseSerialGC")
+                        jvmArgs.add("-XX:MaxGCPauseMillis=50")
 
-                    // Heap size is set dynamically in predeploy based on robot type
-                    jvmArgs.add("-XX:+AlwaysPreTouch")
+                        // Heap size is set dynamically in predeploy based on robot type
+                        jvmArgs.add("-XX:+AlwaysPreTouch")
 
-                    predeploy << { ctx ->
-                        def robotTypeFile = "/home/lvuser/robot"
-                        def result = ctx.execute("cat " + robotTypeFile)
-                        def robotType = result.result.trim()
-                        println "Detected robot type: " + robotType
+                        predeploy << { ctx ->
+                            def robotTypeFile = "/home/lvuser/robot"
+                            def result = ctx.execute("cat " + robotTypeFile)
+                            def robotType = result.result.trim()
+                            println "Detected robot type: " + robotType
 
-                        def heapSize = 100
-                        if (robotType == "ROBOT_BRIEFCASE") {
-                            heapSize = 10
-                            println "Using reduced heap size for ROBOT_BRIEFCASE: " + heapSize + "MB"
-                        } else {
-                            println "Using default heap size: " + heapSize + "MB"
+                            def heapSize = 100
+                            if (robotType == "ROBOT_BRIEFCASE") {
+                                heapSize = 10
+                                println "Using reduced heap size for ROBOT_BRIEFCASE: " + heapSize + "MB"
+                            } else {
+                                println "Using default heap size: " + heapSize + "MB"
+                            }
+
+                            jvmArgs.add("-Xmx" + heapSize + "M")
+                            jvmArgs.add("-Xms" + heapSize + "M")
                         }
-
-                        jvmArgs.add("-Xmx" + heapSize + "M")
-                        jvmArgs.add("-Xms" + heapSize + "M")
                     }
-                }
 
-                // Static files artifact
-                frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
-                    files = project.fileTree('src/main/deploy')
-                    directory = '/home/lvuser/deploy'
-                    // Change to true to delete files on roboRIO that no
-                    // longer exist in deploy directory on roboRIO
-                    deleteOldFiles = false
+                    // Static files artifact
+                    frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
+                        files = project.fileTree('src/main/deploy')
+                        directory = '/home/lvuser/deploy'
+                        // Change to true to delete files on roboRIO that no
+                        // longer exist in deploy directory on roboRIO
+                        deleteOldFiles = false
+                    }
                 }
             }
         }
+        deployArtifact = deploy.targets.roborio.artifacts.frcJava
     }
 }
-
-def deployArtifact = deploy.targets.roborio.artifacts.frcJava
-
-// Set to true to use debug for JNI.
-wpi.java.debugJni = false
 
 // Set this to true to enable desktop support.
 def includeDesktopSupport = true
@@ -89,12 +93,15 @@ dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
+    implementation("io.github.classgraph:classgraph:6.0.1")
 
-    roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
-    roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
+    if (roborioTargetType != null) {
+        roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
+        roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
 
-    roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
-    roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
+        roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
+        roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
+    }
 
     nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
     nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
@@ -104,14 +111,11 @@ dependencies {
     nativeRelease wpi.java.vendor.jniRelease(wpi.platforms.desktop)
     simulationRelease wpi.sim.enableRelease()
 
-    compileOnly 'org.projectlombok:lombok:1.18.30'
-    annotationProcessor 'org.projectlombok:lombok:1.18.30'
+    compileOnly 'org.projectlombok:lombok:1.18.44'
+    annotationProcessor 'org.projectlombok:lombok:1.18.44'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-    compileOnly 'org.projectlombok:lombok:1.18.30'
-    annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
     annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
@@ -128,7 +132,7 @@ test {
 // AdvantageKit log replay from the command line. Set the
 // value to "true" to enable the sim GUI by default (this
 // is the standard WPILib behavior).
-wpi.sim.addGui().defaultEnabled = true
+wpi.sim.addGui().defaultEnabled = providers.gradleProperty('simGui').map { it.toBoolean() }.orElse(true).get()
 wpi.sim.addDriverstation()
 
 // Setting up my Jar File. In this case, adding all libraries into the main jar ('fat jar')
@@ -141,14 +145,16 @@ jar {
         }
     }
     from sourceSets.main.allSource
-    manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
+    manifest org.wpilib.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
 // Configure jar and deploy tasks
-deployArtifact.jarTask = jar
-wpi.java.configureExecutableTasks(jar)
-wpi.java.configureTestTasks(test)
+if (deployArtifact != null) {
+    deployArtifact.jarTask = jar
+}
+application { mainClass = ROBOT_MAIN_CLASS }
+wpi.java.configureApplication(application)
 
 // Configure string concat to always inline compile
 tasks.withType(JavaCompile) {
@@ -160,17 +166,19 @@ task(checkRobot, dependsOn: "classes", type: JavaExec) {
     mainClass = "frc.robot.Constants"
     classpath = sourceSets.main.runtimeClasspath
 }
-deployroborio.dependsOn(checkRobot)
+if (deployArtifact != null) {
+    deployroborio.dependsOn(checkRobot)
+}
 
 // Create version file
 project.compileJava.dependsOn(createVersionFile)
 gversion {
-    srcDir       = "src/main/java/"
+    srcDir = "src/main/java/"
     classPackage = "frc.robot"
-    className    = "BuildConstants"
-    dateFormat   = "yyyy-MM-dd HH:mm:ss z"
-    timeZone     = "America/New_York"
-    indent       = "  "
+    className = "BuildConstants"
+    dateFormat = "yyyy-MM-dd HH:mm:ss z"
+    timeZone = "America/New_York"
+    indent = "  "
 }
 
 // Create commit with working changes on event branches
@@ -206,7 +214,7 @@ task(eventDeploy) {
 }
 createVersionFile.dependsOn(eventDeploy)
 
-// Spotless formatting
+// Spotless formatting (disabled for 2027 experimental)
 project.compileJava.dependsOn(spotlessApply)
 spotless {
     java {
@@ -217,7 +225,7 @@ spotless {
             exclude "**/BuildConstants.java"
         }
         toggleOffOn()
-        googleJavaFormat("1.22.0")
+        googleJavaFormat("2.0.0")
         removeUnusedImports()
         trimTrailingWhitespace()
         endWithNewline()
