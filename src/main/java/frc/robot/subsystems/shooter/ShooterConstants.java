@@ -17,11 +17,15 @@ public final class ShooterConstants {
 
   public static Current CURRENT_LIMIT = Amps.of(35);
 
-  // these got characterized in rad/s on the 2026 code, revlib 2027 closed loop is in RPM
-  private static final double RAD_PER_SEC_PER_RPM = 2 * Math.PI / 60.0;
+  // motor spins 3.5x the wheel. all the rpm numbers below are wheel rpm
+  private static final double GEAR_RATIO = 3.5;
+
+  // these got characterized in volts per wheel rad/s on the 2026 code, but revlib 2027 closed loop
+  // runs on the spark in motor RPM so convert
+  private static final double WHEEL_RAD_PER_SEC_PER_MOTOR_RPM = 2 * Math.PI / 60.0 / GEAR_RATIO;
   public static double KS = 0.2723;
-  public static double KV = 0.0662 * RAD_PER_SEC_PER_RPM;
-  public static double KA = 0.028853 * RAD_PER_SEC_PER_RPM;
+  public static double KV = 0.0662 * WHEEL_RAD_PER_SEC_PER_MOTOR_RPM;
+  public static double KA = 0.028853 * WHEEL_RAD_PER_SEC_PER_MOTOR_RPM;
   public static double KP = 0.0;
 
   public static AngularVelocity TOLERANCE = RPM.of(100);
@@ -32,12 +36,13 @@ public final class ShooterConstants {
       new Transform2d(new Translation2d(-0.1585, 0.0), new Rotation2d(0.0));
 
   /**
-   * Bottom left is the leader, everything else follows. Setpoints are motor RPM like they've always
-   * been so the gear ratio stays 1 here.
+   * Bottom left is the leader, everything else follows. Setpoints and tolerance are wheel RPM, the
+   * motor class does the gear ratio.
    */
   static MotorConfig motor() {
     return new MotorConfig("Flywheel", Schematic.shooterBottomLeftMotorCanId)
         .currentLimit(CURRENT_LIMIT)
+        .gearRatio(GEAR_RATIO)
         .pid(KP, 0.0, 0.0)
         .feedforward(KS, KV, KA)
         .velocityTolerance(TOLERANCE)
