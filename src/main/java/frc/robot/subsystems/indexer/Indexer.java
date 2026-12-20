@@ -1,61 +1,55 @@
 package frc.robot.subsystems.indexer;
 
-import static frc.robot.subsystems.indexer.IndexerConstants.FEEDUP_VOLT;
+import static frc.robot.subsystems.indexer.IndexerConstants.FEED_VOLTS;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.lib.SubsystemBase;
+import frc.lib.motors.SparkMaxMotor;
 import frc.robot.RobotState;
-import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.StateMachine;
+import org.wpilib.epilogue.Logged;
 
+/** Feeds balls up from the magic carpet into the shooter. */
+@Logged
 public class Indexer extends SubsystemBase {
-  private final IndexerIO io;
-  private final IndexerIOInputsAutoLogged inputs = new IndexerIOInputsAutoLogged();
 
-  public Indexer(IndexerIO io) {
-    this.io = io;
+  private final SparkMaxMotor motor = new SparkMaxMotor(IndexerConstants.motor());
+
+  public Indexer() {
+    motor.retuneOn(IndexerConstants.class, IndexerConstants::motor);
   }
 
-  @Override
-  public void periodic() {
-    io.updateInputs(inputs);
-    Logger.processInputs("Index", inputs);
-    RobotState.getInstance().indexerRunning = inputs.feedUpVolts > 0;
-  }
-
-  private void setPercent(double indexPercent, double feedUpPercent) {
-    io.setPercent(indexPercent, feedUpPercent);
-  }
-
-  private void setVoltage(double feedUpVolts) {
-    io.setVoltage(feedUpVolts);
-  }
-
-  public double getVoltage() {
-    return inputs.feedUpVolts;
-  }
-
-  public Command run() {
-    return Commands.run(
-            () -> {
-              setVoltage(FEEDUP_VOLT);
-            },
-            this)
-        .finallyDo(this::stop)
-        .withName("run");
+  public Command feed() {
+    return runRepeatedly(() -> motor.setVoltage(FEED_VOLTS)).named("Indexer Feed");
   }
 
   public Command reverse() {
-    return Commands.run(
-            () -> {
-              setVoltage(-FEEDUP_VOLT);
-            },
-            this)
-        .finallyDo(this::stop)
-        .withName("reverse");
+    return runRepeatedly(() -> motor.setVoltage(FEED_VOLTS.times(-1))).named("Indexer Reverse");
   }
 
   public Command stop() {
-    return Commands.run(io::stop, this).withName("stop");
+    return runRepeatedly(motor::stop).named("Indexer Stop");
+  }
+
+  public StateMachine stateMachine() {
+    StateMachine machine = new StateMachine("Indexer");
+
+    var idle = machine.addState(stop());
+    var feeding = machine.addState(feed());
+    var reversing = machine.addState(reverse());
+
+    idle.switchTo(reversing).when(RobotState::isOuttake);
+    idle.switchTo(feeding).when(RobotState::isShooterIsShooting);
+
+    feeding.switchTo(reversing).when(RobotState::isOuttake);
+    feeding.switchTo(idle).when(() -> !RobotState.isShooterIsShooting());
+
+    reversing
+        .switchTo(feeding)
+        .when(() -> !RobotState.isOuttake() && RobotState.isShooterIsShooting());
+    reversing.switchTo(idle).when(() -> !RobotState.isOuttake());
+
+    machine.setInitialState(idle);
+    return machine;
   }
 }

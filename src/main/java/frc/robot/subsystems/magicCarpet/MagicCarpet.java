@@ -1,57 +1,58 @@
 package frc.robot.subsystems.magicCarpet;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import static frc.robot.subsystems.magicCarpet.MagicCarpetConstants.BELT_VOLTS;
+
+import frc.lib.SubsystemBase;
+import frc.lib.motors.SparkMaxMotor;
 import frc.robot.RobotState;
-import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.StateMachine;
+import org.wpilib.epilogue.Logged;
 
+/** The belt on the floor of the hopper. */
+@Logged
 public class MagicCarpet extends SubsystemBase {
-  private final MagicCarpetIO io;
-  private final MagicCarpetIOInputsAutoLogged inputs = new MagicCarpetIOInputsAutoLogged();
-  public boolean manualRun;
 
-  /**
-   * Initializes the magic carpet
-   *
-   * @param io The implementation of the hardware
-   */
-  public MagicCarpet(MagicCarpetIO io) {
-    this.io = io;
-    this.manualRun = false;
+  private final SparkMaxMotor motor = new SparkMaxMotor(MagicCarpetConstants.motor());
+
+  public MagicCarpet() {
+    motor.retuneOn(MagicCarpetConstants.class, MagicCarpetConstants::motor);
   }
 
-  /**
-   * Runs the magic carpet at a constant speed
-   *
-   * @return A command to run the magic carpet at a constant speed
-   */
-  public Command run() {
-    return setManualControl(true)
-        .andThen(Commands.run(() -> io.setSpeed(MagicCarpetConstants.BELT_SPEED), this))
-        .finallyDo(() -> setManualControl(false).schedule())
-        .withName("start");
+  public Command feed() {
+    return runRepeatedly(() -> motor.setVoltage(BELT_VOLTS)).named("Magic Carpet Run");
   }
 
-  /**
-   * Control whether to run magic carpet through commands or periodic
-   *
-   * @param manual Call run manually instead of through periodic
-   */
-  public Command setManualControl(boolean manual) {
-    return Commands.runOnce(() -> this.manualRun = manual, this);
+  public Command reverse() {
+    return runRepeatedly(() -> motor.setVoltage(BELT_VOLTS.times(-1)))
+        .named("Magic Carpet Reverse");
   }
 
-  @Override
-  public void periodic() {
-    io.updateInputs(inputs);
-    Logger.processInputs("magicCarpet", inputs);
-    if (!manualRun) {
-      if (RobotState.getInstance().indexerRunning) {
-        io.setSpeed(MagicCarpetConstants.BELT_SPEED);
-      } else {
-        io.setSpeed(0.0);
-      }
-    }
+  public Command stop() {
+    return runRepeatedly(motor::stop).named("Magic Carpet Stop");
+  }
+
+  public StateMachine stateMachine() {
+    StateMachine machine = new StateMachine("Magic Carpet");
+
+    var idle = machine.addState(stop());
+    var running = machine.addState(feed());
+    var reversing = machine.addState(reverse());
+
+    idle.switchTo(reversing).when(RobotState::isOuttake);
+    idle.switchTo(running).when(MagicCarpet::shouldRun);
+
+    running.switchTo(reversing).when(RobotState::isOuttake);
+    running.switchTo(idle).when(() -> !shouldRun());
+
+    reversing.switchTo(running).when(() -> !RobotState.isOuttake() && shouldRun());
+    reversing.switchTo(idle).when(() -> !RobotState.isOuttake());
+
+    machine.setInitialState(idle);
+    return machine;
+  }
+
+  private static boolean shouldRun() {
+    return RobotState.isIntake() || RobotState.isShooterIsShooting();
   }
 }
