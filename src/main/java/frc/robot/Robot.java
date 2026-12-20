@@ -34,6 +34,7 @@ import frc.robot.util.Zone.Tuple2d;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
@@ -42,6 +43,7 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
+import org.wpilib.command3.button.RobotModeTriggers;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
@@ -54,6 +56,7 @@ import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
+import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
@@ -249,16 +252,13 @@ public class Robot extends OpModeRobot {
 
   /** Same mechanisms on the real robot and in sim, the motor classes handle sim themselves. */
   private void createMechanisms() {
-    shooter = new Shooter(isShooting -> RobotState.shooterIsShooting = isShooting);
+    shooter = new Shooter();
     magicCarpet = new MagicCarpet();
     indexer = new Indexer();
     intake = new Intake();
 
-    var scheduler = Scheduler.getDefault();
-    scheduler.schedule(shooter.stateMachine());
-    scheduler.schedule(magicCarpet.stateMachine());
-    scheduler.schedule(indexer.stateMachine());
-    scheduler.schedule(intake.stateMachine());
+    // home the intake the first time we get enabled, after that only when someone asks
+    RobotModeTriggers.disabled().negate().and(() -> !intake.isHomed()).onTrue(intake.retract());
   }
 
   private void configureButtonBindings() {
@@ -284,6 +284,11 @@ public class Robot extends OpModeRobot {
   }
 
   public void updateContainerPeriodic() {
+    if (shooter != null) {
+      RobotState.intake = intake.isIntaking();
+      RobotState.shoot = shooter.isSpinning();
+      RobotState.shooterIsShooting = shooter.atSpeed();
+    }
     RobotState.getInstance().updateLEDState();
   }
 
@@ -303,40 +308,37 @@ public class Robot extends OpModeRobot {
     return ZoneId.NONE;
   }
 
-  private void zoneBasedShooter() {
+  private AngularVelocity zoneBasedSetpoint() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    RobotState.shooterSetpoint =
-        switch (getCurrentZone()) {
-          case NONE -> RPM.zero();
-          case ZONE_1 -> Shooter.calculateSetpoint(getHubDistance());
-          case ZONE_2 ->
-              (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
-                  ? Shooter.calculateSetpoint(
-                      Meters.of(
-                          AllianceFlipUtil.apply(BBumpClosePose)
-                              .getTranslation()
-                              .getDistance((drive.getPose().getTranslation()))))
-                  : Shooter.calculateSetpoint(
-                      Meters.of(
-                          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
-                              .getTranslation()
-                              .getDistance(drive.getPose().getTranslation())));
-          case ZONE_3 ->
-              Shooter.calculateSetpoint(
+    return switch (getCurrentZone()) {
+      case NONE -> RPM.zero();
+      case ZONE_1 -> Shooter.calculateSetpoint(getHubDistance());
+      case ZONE_2 ->
+          (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
+              ? Shooter.calculateSetpoint(
                   Meters.of(
-                      AllianceFlipUtil.apply(BBumpFarPose)
+                      AllianceFlipUtil.apply(BBumpClosePose)
+                          .getTranslation()
+                          .getDistance((drive.getPose().getTranslation()))))
+              : Shooter.calculateSetpoint(
+                  Meters.of(
+                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
                           .getTranslation()
                           .getDistance(drive.getPose().getTranslation())));
-          case ZONE_4 ->
-              Shooter.calculateSetpoint(
-                  Meters.of(
-                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
-                          .getTranslation()
-                          .getDistance(drive.getPose().getTranslation())));
-        };
-
-    RobotState.shoot = true;
+      case ZONE_3 ->
+          Shooter.calculateSetpoint(
+              Meters.of(
+                  AllianceFlipUtil.apply(BBumpFarPose)
+                      .getTranslation()
+                      .getDistance(drive.getPose().getTranslation())));
+      case ZONE_4 ->
+          Shooter.calculateSetpoint(
+              Meters.of(
+                  AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
+                      .getTranslation()
+                      .getDistance(drive.getPose().getTranslation())));
+    };
   }
 
   private Command zoneBasedAim() {
@@ -384,66 +386,57 @@ public class Robot extends OpModeRobot {
                     .getTranslation()));
   }
 
-  public void stopOuttake() {
-    RobotState.outtake = false;
+  // ---- commands for teleop/autos. bind these with whileTrue, they run until canceled ----
+
+  /** Spins up and feeds whenever we're at speed. */
+  private Command shootAt(Supplier<AngularVelocity> setpoint) {
+    return Command.parallel(
+            shooter.spinUp(setpoint),
+            indexer.feedWhen(shooter::atSpeed),
+            magicCarpet.feedWhen(shooter::atSpeed))
+        .named("Shoot");
   }
 
-  public void outtake() {
-    RobotState.outtake = true;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    RobotState.shoot = false;
+  /** Turns to the target for our zone and shoots with the zone setpoint. */
+  public Command shoot() {
+    return Command.noRequirements(
+            coro -> {
+              // forked so the driver gets the drivetrain back once we're aimed
+              coro.fork(zoneBasedAim());
+              coro.await(shootAt(this::zoneBasedSetpoint));
+            })
+        .named("Aim And Shoot");
   }
 
-  public void intake() {
-    RobotState.outtake = false;
-    RobotState.intake = true;
-    RobotState.intakeRetract = false;
+  /** Close hub shot, no aiming. */
+  public Command shootManual() {
+    return shootAt(() -> CLOSE_HUB_SHOOTER_RPM);
   }
 
-  public void stopIntaking() {
-    RobotState.intake = false;
+  public Command intake() {
+    return Command.parallel(intake.intake(), magicCarpet.feed()).named("Intake");
   }
 
-  public void shoot() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    Scheduler.getDefault().schedule(zoneBasedAim());
-    zoneBasedShooter();
+  /** Both at once, carpet just always runs since we're intaking anyway. */
+  public Command intakeAndShoot() {
+    return Command.parallel(
+            intake.intake(),
+            magicCarpet.feed(),
+            shooter.spinUp(this::zoneBasedSetpoint),
+            indexer.feedWhen(shooter::atSpeed))
+        .named("Intake And Shoot");
   }
 
-  public void stopShooting() {
-    RobotState.shoot = false;
+  public Command outtake() {
+    return Command.parallel(intake.outtake(), magicCarpet.reverse(), indexer.reverse())
+        .named("Outtake");
   }
 
-  public void shootManual() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    spinUpShooterHub();
+  public Command retractIntake() {
+    return intake.retract();
   }
 
-  private void spinUpShooterHub() {
-    RobotState.shoot = true;
-    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
-  }
-
-  public void retractIntake() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = true;
-  }
-
-  public void stopRetractingIntake() {
-    RobotState.intakeRetract = false;
-  }
-
-  public void driveToHub() {
-    Scheduler.getDefault().schedule(driveToHubCommand());
-  }
-
-  private Command driveToHubCommand() {
+  public Command driveToHub() {
     return new DriveToPose()
         .get(
             drive,

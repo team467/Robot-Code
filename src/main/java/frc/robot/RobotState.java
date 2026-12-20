@@ -1,7 +1,6 @@
 package frc.robot;
 
 import static org.wpilib.units.Units.Percent;
-import static org.wpilib.units.Units.RPM;
 
 import frc.robot.subsystems.leds.LedPatterns;
 import frc.robot.subsystems.leds.Leds.Sections;
@@ -9,7 +8,6 @@ import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.led.LEDPattern;
-import org.wpilib.units.measure.AngularVelocity;
 
 /**
  * Robot state will hold all the global information that is shared across the subsystems, such as
@@ -18,36 +16,13 @@ import org.wpilib.units.measure.AngularVelocity;
 @Logged
 public class RobotState {
 
-  // only Robot (same package) writes these, subsystems just read them
+  // just for the leds now, Robot copies these from the mechanisms every loop
   static boolean shooterIsShooting = false;
-  static boolean outtake = false;
   static boolean shoot = false;
   static boolean intake = false;
-  static boolean intakeRetract = false;
-  static AngularVelocity shooterSetpoint = RPM.zero();
 
   public static boolean isShooterIsShooting() {
     return shooterIsShooting;
-  }
-
-  public static boolean isOuttake() {
-    return outtake;
-  }
-
-  public static boolean isShoot() {
-    return shoot;
-  }
-
-  public static boolean isIntake() {
-    return intake;
-  }
-
-  public static boolean isIntakeRetract() {
-    return intakeRetract;
-  }
-
-  public static AngularVelocity getShooterSetpoint() {
-    return shooterSetpoint;
   }
 
   /** The singleton instance of the RobotState class. */

@@ -1,7 +1,6 @@
 package frc.robot.opmodes;
 
 import frc.robot.Robot;
-import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
@@ -13,37 +12,23 @@ public class TeleOp implements OpMode {
   CommandGamepad operatorController = new CommandGamepad(1);
 
   public TeleOp(Robot r) {
-    driverController
-        .faceLeft()
-        .onTrue(Command.noRequirements(_ -> r.shoot()).named("Shoot Enable"))
-        .onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
+    var shoot = driverController.faceLeft();
+    var intake = driverController.rightTrigger(0.1);
 
-    driverController
-        .rightTrigger(0.1)
-        .onTrue(Command.noRequirements(_ -> r.intake()).named("Intake Enable"))
-        .onFalse(Command.noRequirements(_ -> r.stopIntaking()).named("Intake Disable"));
+    shoot.and(intake.negate()).whileTrue(r.shoot());
+    intake.and(shoot.negate()).whileTrue(r.intake());
+    shoot.and(intake).whileTrue(r.intakeAndShoot());
 
-    operatorController
-        .faceLeft()
-        .onTrue(Command.noRequirements(_ -> r.outtake()).named("Outtake Enable"))
-        .onFalse(Command.noRequirements(_ -> r.stopOuttake()).named("Outtake Disable"));
+    operatorController.faceLeft().whileTrue(r.outtake());
 
-    operatorController
-        .dpadDown()
-        .onTrue(Command.noRequirements(_ -> r.shootManual()).named("Shoot Manual Enable"))
-        .onFalse(Command.noRequirements(_ -> r.stopShooting()).named("Shoot Disable"));
+    operatorController.dpadDown().whileTrue(r.shootManual());
 
-    operatorController
-        .dpadDown()
-        .and(driverController.rightBumper())
-        .onTrue(Command.noRequirements(_ -> r.retractIntake()).named("Retract Intake Enable"))
-        .onFalse(
-            Command.noRequirements(_ -> r.stopRetractingIntake()).named("Retract Intake Disable"));
+    operatorController.dpadDown().and(driverController.rightBumper()).whileTrue(r.retractIntake());
 
     operatorController
         .dpadDown()
         .negate()
         .and(driverController.rightBumper())
-        .onTrue(Command.noRequirements(_ -> r.driveToHub()).named("Extend Intake Enable"));
+        .onTrue(r.driveToHub());
   }
 }
