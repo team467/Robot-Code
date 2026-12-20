@@ -29,29 +29,28 @@ import org.wpilib.units.measure.LinearVelocity;
  */
 public class DriveToPose {
 
-  @Tunable private static final double driveKp = 2.5;
-  @Tunable private static final double driveKd = 0.0;
-  @Tunable private static final double thetaKp = 3.0;
-  @Tunable private static final double thetaKd = 0.01;
+  @Tunable private static double driveKp = 2.5;
+  @Tunable private static double driveKd = 0.0;
+  @Tunable private static double thetaKp = 3.0;
+  @Tunable private static double thetaKd = 0.01;
 
   @Tunable
-  private static final LinearVelocity driveMaxVelocity =
-      MetersPerSecond.of(Units.inchesToMeters(85));
+  private static LinearVelocity driveMaxVelocity = MetersPerSecond.of(Units.inchesToMeters(85));
 
   @Tunable
-  private static final LinearAcceleration driveMaxAcceleration =
+  private static LinearAcceleration driveMaxAcceleration =
       MetersPerSecondPerSecond.of(Units.inchesToMeters(450));
 
   @Tunable
-  private static final AngularVelocity thetaMaxVelocity =
+  private static AngularVelocity thetaMaxVelocity =
       RadiansPerSecond.of(Units.degreesToRadians(360));
 
   @Tunable
-  private static final AngularAcceleration thetaMaxAcceleration =
+  private static AngularAcceleration thetaMaxAcceleration =
       RadiansPerSecondPerSecond.of(Units.degreesToRadians(720));
 
-  @Tunable private static final double driveTolerance = 0.01;
-  @Tunable private static final double thetaTolerance = Units.degreesToRadians(0.2);
+  @Tunable private static double driveTolerance = 0.01;
+  @Tunable private static double thetaTolerance = Units.degreesToRadians(0.2);
 
   private final ProfiledPIDController driveController =
       new ProfiledPIDController(0.0, 0.0, 0.0, new TrapezoidProfile.Constraints(1.0, 1.0));
