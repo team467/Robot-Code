@@ -1,39 +1,49 @@
 package frc.robot.subsystems.intake;
 
-public class IntakeConstants {
+import static org.wpilib.units.Units.Amps;
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.Volts;
 
-  public static final double INTAKE_POSITION_CONVERSION = 1;
-  public static final double INTAKE_VELOCITY_CONVERSION = 1;
+import frc.lib.motors.MotorConfig;
+import frc.lib.utils.Tunable;
+import frc.robot.Schematic;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Voltage;
 
-  public static final double EXTEND_POSITION_CONVERSION = 1;
-  public static final double EXTEND_VELOCITY_CONVERSION = 1;
+@Tunable
+public final class IntakeConstants {
 
-  public static final double STALL_TIME = 0.1;
-  public static final double STALL_VELOCITY = 0.1;
-  public static final double INTAKE_VOLTS = 8;
-  public static final double OUTTAKE_VOLTS = -12;
-  public static final double EXTEND_VOLTS = 0.01;
-  public static final double COLLAPSE_VOLTS = -0.01;
-  public static final double INTAKE_MAX_VELOCITY = 200;
+  // rollers (kraken)
+  public static Voltage INTAKE_VOLTS = Volts.of(8);
+  public static Current ROLLERS_CURRENT_LIMIT = Amps.of(45);
 
-  public static final int EXTEND_LIMIT_ID = 0;
+  // extend (neo)
+  // TODO: check wiring. on systemcore leds + digital inputs share smartio ports so this cant be 0
+  // anymore (leds are on 0)
+  public static int EXTEND_LIMIT_ID = 1;
+  public static Current EXTEND_CURRENT_LIMIT = Amps.of(30);
+  public static double EXTEND_KP = 0.046;
+  public static double EXTEND_KI = 0.000004;
+  public static double EXTEND_KD = 0.00001;
+  public static Angle EXTEND_POS = Rotations.of(-13);
+  public static Angle EXTEND_TOLERANCE = Rotations.of(0.5);
 
-  public static final double PID_P = 0.046; // arbritrary values
-  public static final double PID_I = 0.000004;
-  public static final double PID_D = 0.00001;
+  /** Volts to drive the extend in with while homing on the limit switch. */
+  public static Voltage HOME_VOLTS = Volts.of(3);
 
-  public static final double EXTEND_POS = -13; // TODO: change the actual values
-  public static final double FUNNEL_POS = -10;
+  static MotorConfig rollers() {
+    return new MotorConfig("Rollers", Schematic.intakeMotorCanId)
+        .currentLimit(ROLLERS_CURRENT_LIMIT);
+  }
 
-  // shake around the funnel pos by this much
-  public static final double SHAKE_POS_OFFSET = 1;
-  public static final double HOME_VOLTAGE = 3;
-  public static final double COLLAPSE_POS = 4.0;
-  public static final double SLOW_VOLTS = 2.1;
-  // How close we need to be to collapse position to stop the intake rollers
-  public static final double SAFETY_TOLERANCE = 2;
-  public static final double POSITION_TOLERANCE = 7;
+  static MotorConfig extend() {
+    return new MotorConfig("Extend", Schematic.intakeExtendCanId)
+        .currentLimit(EXTEND_CURRENT_LIMIT)
+        .pid(EXTEND_KP, EXTEND_KI, EXTEND_KD)
+        .positionTolerance(EXTEND_TOLERANCE)
+        .simMoi(0.01);
+  }
 
-  public static final double INTAKE_EXTEND_MOTOR_CURRENT_LIMIT = 30;
-  public static final double INTAKE_ROLLERS_MOTOR_CURRENT_LIMIT = 45;
+  private IntakeConstants() {}
 }
