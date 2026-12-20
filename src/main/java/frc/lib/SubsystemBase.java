@@ -9,6 +9,5 @@ public class SubsystemBase implements Mechanism {
     Scheduler.getDefault().addPeriodic(this::periodic);
   }
 
-  void periodic() {
-  }
+  void periodic() {}
 }

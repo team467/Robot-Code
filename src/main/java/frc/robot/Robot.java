@@ -19,15 +19,11 @@ import frc.robot.commands.auto.RotateToOrientation;
 import frc.robot.commands.drive.DriveCommands;
 import frc.robot.opmodes.AutoOpMode;
 import frc.robot.subsystems.indexer.Indexer;
-import frc.robot.subsystems.indexer.IndexerSpark;
 import frc.robot.subsystems.intake.Intake;
-import frc.robot.subsystems.intake.IntakeExtend;
 import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.magicCarpet.MagicCarpet;
-import frc.robot.subsystems.magicCarpet.MagicCarpetSpark;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterConstants;
-import frc.robot.subsystems.shooter.ShooterSpark;
 import frc.robot.subsystems.swerve.Drive;
 import frc.robot.subsystems.swerve.GyroIO;
 import frc.robot.subsystems.swerve.GyroIOPigeon2;
@@ -187,37 +183,34 @@ public class Robot extends OpModeRobot {
                   new ModuleIOTalonSpark(3));
           vision = new Vision(drive::addVisionMeasurement);
           leds = new Leds();
-          shooter = new ShooterSpark(isShooting -> RobotState.shooterIsShooting = isShooting);
-          magicCarpet = new MagicCarpetSpark();
-          indexer = new IndexerSpark();
-          intake = new Intake(new IntakeExtend());
+          shooter = new Shooter();
+          magicCarpet = new MagicCarpet();
+          indexer = new Indexer();
+          intake = new Intake();
 
-          var scheduler = Scheduler.getDefault();
-          scheduler.schedule(shooter.stateMachine());
-          scheduler.schedule(magicCarpet.stateMachine());
-          scheduler.schedule(indexer.stateMachine());
-          scheduler.schedule(intake.stateMachine());
+          shooter.setDefaultCommand(shooter.stop());
+          magicCarpet.setDefaultCommand(magicCarpet.stop());
+          indexer.setDefaultCommand(indexer.stop());
+          intake.setDefaultCommand(intake.stop());
         }
 
         case ROBOT_SIMBOT -> {
-          shooter = new ShooterSpark(isShooting -> RobotState.shooterIsShooting = isShooting);
+          shooter = new Shooter();
           drive =
               new Drive(
-                  new GyroIO() {
-                  },
+                  new GyroIO() {},
                   new ModuleIOSim(),
                   new ModuleIOSim(),
                   new ModuleIOSim(),
                   new ModuleIOSim());
           vision = new Vision(drive::addVisionMeasurement);
           leds = new Leds();
-          magicCarpet = new MagicCarpetSpark();
-          intake = new Intake(new IntakeExtend());
-          indexer = new IndexerSpark();
+          magicCarpet = new MagicCarpet();
+          intake = new Intake();
+          indexer = new Indexer();
         }
 
-        case ROBOT_BRIEFCASE -> {
-        }
+        case ROBOT_BRIEFCASE -> {}
       }
     }
 
@@ -408,37 +401,38 @@ public class Robot extends OpModeRobot {
     return ZoneId.NONE;
   }
 
-  private void zoneBasedShooter() {
+  private Command zoneBasedShooter() {
     DoubleSupplier allianceY = () -> AllianceFlipUtil.applyY(drive.getPose().getY());
 
-    RobotState.shooterSetpoint =
+    return shooter.shootAtVelocity(
         switch (getCurrentZone()) {
           case NONE -> RPM.zero();
-          case ZONE_1 -> ShooterSpark.calculateSetpoint(getHubDistance());
-          case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
-              ? ShooterSpark.calculateSetpoint(
-              Meters.of(
-                  AllianceFlipUtil.apply(BBumpClosePose)
-                      .getTranslation()
-                      .getDistance((drive.getPose().getTranslation()))))
-              : ShooterSpark.calculateSetpoint(
+          case ZONE_1 -> Shooter.calculateSetpoint(getHubDistance());
+          case ZONE_2 ->
+              (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
+                  ? Shooter.calculateSetpoint(
+                      Meters.of(
+                          AllianceFlipUtil.apply(BBumpClosePose)
+                              .getTranslation()
+                              .getDistance((drive.getPose().getTranslation()))))
+                  : Shooter.calculateSetpoint(
+                      Meters.of(
+                          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
+                              .getTranslation()
+                              .getDistance(drive.getPose().getTranslation())));
+          case ZONE_3 ->
+              Shooter.calculateSetpoint(
                   Meters.of(
-                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
+                      AllianceFlipUtil.apply(BBumpFarPose)
                           .getTranslation()
                           .getDistance(drive.getPose().getTranslation())));
-          case ZONE_3 -> ShooterSpark.calculateSetpoint(
-              Meters.of(
-                  AllianceFlipUtil.apply(BBumpFarPose)
-                      .getTranslation()
-                      .getDistance(drive.getPose().getTranslation())));
-          case ZONE_4 -> ShooterSpark.calculateSetpoint(
-              Meters.of(
-                  AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
-                      .getTranslation()
-                      .getDistance(drive.getPose().getTranslation())));
-        };
-
-    RobotState.shoot = true;
+          case ZONE_4 ->
+              Shooter.calculateSetpoint(
+                  Meters.of(
+                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
+                          .getTranslation()
+                          .getDistance(drive.getPose().getTranslation())));
+        });
   }
 
   private Command zoneBasedAim() {
@@ -461,15 +455,16 @@ public class Robot extends OpModeRobot {
                                 AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))));
                   }
                 }
-                case ZONE_3 -> coro.await(
-                    new RotateToOrientation().get(drive, AllianceFlipUtil.apply(BBumpFarPose)));
-                case ZONE_4 -> coro.await(
-                    new RotateToOrientation()
-                        .get(
-                            drive,
-                            AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
-                case NONE -> {
-                }
+                case ZONE_3 ->
+                    coro.await(
+                        new RotateToOrientation().get(drive, AllianceFlipUtil.apply(BBumpFarPose)));
+                case ZONE_4 ->
+                    coro.await(
+                        new RotateToOrientation()
+                            .get(
+                                drive,
+                                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
+                case NONE -> {}
               }
             })
         .named("Zone Based Aim");
@@ -485,66 +480,38 @@ public class Robot extends OpModeRobot {
                     .getTranslation()));
   }
 
-  public void stopOuttake() {
-    RobotState.outtake = false;
+  public Command outtake() {
+    return Command.noRequirements(
+            coro -> {
+              coro.fork(intake.outtake(), indexer.reverse(), magicCarpet.reverse());
+              coro.park();
+            })
+        .named("Outtake");
   }
 
-  public void outtake() {
-    RobotState.outtake = true;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    RobotState.shoot = false;
+  public Command intake() {
+    return intake.intake();
   }
 
-  public void intake() {
-    RobotState.outtake = false;
-    RobotState.intake = true;
-    RobotState.intakeRetract = false;
+  public Command shoot() {
+    return Command.noRequirements(
+            coro -> {
+              coro.await(zoneBasedAim());
+              coro.fork(zoneBasedShooter());
+              coro.park();
+            })
+        .named("Shoot");
   }
 
-  public void stopIntaking() {
-    RobotState.intake = false;
+  public Command shootManual() {
+    return shooter.shootAtVelocity(CLOSE_HUB_SHOOTER_RPM);
   }
 
-  public void shoot() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    Scheduler.getDefault().schedule(zoneBasedAim());
-    zoneBasedShooter();
+  public Command retractIntake() {
+    return intake.retract();
   }
 
-  public void stopShooting() {
-    RobotState.shoot = false;
-  }
-
-  public void shootManual() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = false;
-    spinUpShooterHub();
-  }
-
-  private void spinUpShooterHub() {
-    RobotState.shoot = true;
-    RobotState.shooterSetpoint = CLOSE_HUB_SHOOTER_RPM;
-  }
-
-  public void retractIntake() {
-    RobotState.outtake = false;
-    RobotState.intake = false;
-    RobotState.intakeRetract = true;
-  }
-
-  public void stopRetractingIntake() {
-    RobotState.intakeRetract = false;
-  }
-
-  public void driveToHub() {
-    Scheduler.getDefault().schedule(driveToHubCommand());
-  }
-
-  private Command driveToHubCommand() {
+  public Command driveToHub() {
     return new DriveToPose()
         .get(
             drive,
@@ -583,9 +550,7 @@ public class Robot extends OpModeRobot {
                         .get()));
   }
 
-  /**
-   * This function is called periodically during all modes.
-   */
+  /** This function is called periodically during all modes. */
   @Override
   public void robotPeriodic() {
     long periodicBeforeStart = RobotController.getMonotonicTime();

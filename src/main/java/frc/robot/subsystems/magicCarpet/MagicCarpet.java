@@ -8,9 +8,11 @@ import org.wpilib.hardware.bus.CANPort;
 
 @Logged
 public class MagicCarpet extends SparkFlywheel {
-  
-  MagicCarpet() {
-    super("Magic Carpet", CANPort.CAN_D0,
+
+  public MagicCarpet() {
+    super(
+        "Magic Carpet",
+        CANPort.CAN_D0,
         Schematic.magicCarpetCanId,
         MagicCarpetConstants.MOTOR_INVERTED,
         MagicCarpetConstants.BELT_VOLTS,
@@ -18,9 +20,10 @@ public class MagicCarpet extends SparkFlywheel {
 
     TunableWatcher.registerTunableWatcher(
         MagicCarpetConstants.class,
-        () -> reconfigure(
-            MagicCarpetConstants.MOTOR_INVERTED,
-            MagicCarpetConstants.BELT_VOLTS,
-            MagicCarpetConstants.CURRENT_LIMIT));
+        () ->
+            reconfigure(
+                MagicCarpetConstants.MOTOR_INVERTED,
+                MagicCarpetConstants.BELT_VOLTS,
+                MagicCarpetConstants.CURRENT_LIMIT));
   }
 }

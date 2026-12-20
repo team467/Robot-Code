@@ -11,7 +11,7 @@ import org.wpilib.hardware.bus.CANPort;
 @Logged
 public class Indexer extends SparkFlywheel {
 
-  Indexer() {
+  public Indexer() {
     super("Indexer", CANPort.CAN_D0, Schematic.indexerFeedupCanId, false, FEEDUP_VOLT, Amps.of(12));
   }
 }

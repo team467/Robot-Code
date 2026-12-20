@@ -63,31 +63,31 @@ public class IntakeExtend extends SubsystemBase {
 
   public Command extend() {
     return run(
-        coro -> {
-          while (notAtSetpoint()) {
-            pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
-            coro.yield();
-          }
-        })
+            coro -> {
+              while (notAtSetpoint()) {
+                pidController.setSetpoint(IntakeConstants.EXTEND_POS, ControlType.kPosition);
+                coro.yield();
+              }
+            })
         .named("Intake Extending");
   }
 
   public Command retract() {
     return run(
-        coro -> {
-          while (true) {
-            while (!limitSwitch.get()) {
-              extendMotor.setVoltage(HOME_VOLTAGE);
-              coro.yield();
-            }
-            while (limitSwitch.get()) {
-              extendMotor.setVoltage(Volts.zero());
-              extendEncoder.setPosition(0);
-              coro.yield();
-            }
-            coro.yield();
-          }
-        })
+            coro -> {
+              while (true) {
+                while (!limitSwitch.get()) {
+                  extendMotor.setVoltage(HOME_VOLTAGE);
+                  coro.yield();
+                }
+                while (limitSwitch.get()) {
+                  extendMotor.setVoltage(Volts.zero());
+                  extendEncoder.setPosition(0);
+                  coro.yield();
+                }
+                coro.yield();
+              }
+            })
         .named("Intake Retracting");
   }
 }

@@ -23,8 +23,13 @@ public class SparkFlywheel extends SubsystemBase {
   private final String name;
   private Voltage runVolts;
 
-  public SparkFlywheel(String name,
-      CANPort canPort, int port, boolean invert, Voltage voltage, Current currentLimit) {
+  public SparkFlywheel(
+      String name,
+      CANPort canPort,
+      int port,
+      boolean invert,
+      Voltage voltage,
+      Current currentLimit) {
     this.name = name;
 
     spark = new SparkMax(canPort, port, MotorType.kBrushless);
@@ -59,8 +64,7 @@ public class SparkFlywheel extends SubsystemBase {
   }
 
   public Command run() {
-    return run(_ ->
-        spark.setVoltage(runVolts.in(Volts))).named(name + " Run");
+    return run(_ -> spark.setVoltage(runVolts.in(Volts))).named(name + " Run");
   }
 
   public Command reverse() {

@@ -40,7 +40,7 @@ public class Shooter extends SubsystemBase {
   private final SparkMax bottomRightMotor;
   private final SparkClosedLoopController controller;
 
-  Shooter() {
+  public Shooter() {
     super();
 
     topLeftMotor = new SparkMax(CAN_D0, shooterTopLeftMotorCanId, MotorType.kBrushless);
@@ -101,26 +101,25 @@ public class Shooter extends SubsystemBase {
     }
   }
 
-  Command stop() {
+  public Command stop() {
     return run(
-        coro -> {
-          while (true) {
-            controller.setSetpoint(0, ControlType.kVoltage);
-            coro.yield();
-          }
-        })
+            coro -> {
+              while (true) {
+                controller.setSetpoint(0, ControlType.kVoltage);
+                coro.yield();
+              }
+            })
         .named("Shooter Idle");
   }
 
-  Command shootAtVelocity(AngularVelocity setpoint) {
+  public Command shootAtVelocity(AngularVelocity setpoint) {
     return run(
-        coro -> {
-          controller.setSetpoint(
-              setpoint.in(RPM), ControlType.kVelocity);
-          while (controller.isAtSetpoint().get(false)) {
-            coro.yield();
-          }
-        })
+            coro -> {
+              controller.setSetpoint(setpoint.in(RPM), ControlType.kVelocity);
+              while (controller.isAtSetpoint().get(false)) {
+                coro.yield();
+              }
+            })
         .named("Shooter Shoot");
   }
 }

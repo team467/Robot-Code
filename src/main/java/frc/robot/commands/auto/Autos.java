@@ -61,28 +61,14 @@ public class Autos {
                   r.followPath(path),
                   Command.noRequirements(
                           coro2 -> {
-                            r.intake();
+                            coro2.fork(r.intake());
                             coro2.wait(Seconds.of(5));
-                            r.shootManual();
-                            while (true) {
-                              coro2.yield();
-                            }
+                            coro2.fork(r.shootManual());
+                            coro2.park();
                           })
-                      .whenCanceled(() -> {
-                        r.stopIntaking();
-                        r.stopShooting();
-                      })
                       .named("Auto Intake & Shooter Spinup"));
 
-              coro.await(
-                  Command.noRequirements(
-                          coro2 -> {
-                            r.shoot();
-                            coro2.wait(Seconds.of(2.6));
-                          })
-                      .whenCanceled(r::stopShooting)
-                      .named("Shoot")
-                      .withTimeout(Seconds.of(2.6)));
+              coro.await(r.shoot().withTimeout(Seconds.of(2.6)));
             })
         .named("ppCycleRegression");
   }
@@ -102,7 +88,6 @@ public class Autos {
             coro -> {
               r.initPose(startPose.get());
               coro.await(ppCycleRegression(path1).withTimeout(Seconds.of(14.5)));
-              r.stopShooting();
               coro.await(ppCycleRegression(path2));
             })
         .named("PP 2 Cycle Regression");
@@ -145,15 +130,7 @@ public class Autos {
    * @return A command that calls the auto
    */
   public Command eightBalls() {
-    return Command.noRequirements(
-            coro -> {
-              r.shoot();
-
-              coro.wait(Seconds.of(3));
-
-              r.stopShooting();
-            })
-        .named("Eight Balls Auto");
+    return r.shoot().withTimeout(Seconds.of(3));
   }
 
   /**
