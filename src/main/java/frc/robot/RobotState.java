@@ -1,18 +1,130 @@
 package frc.robot;
 
-import static edu.wpi.first.units.Units.Percent;
+import static org.wpilib.units.Units.Percent;
+import static org.wpilib.units.Units.RPM;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.LEDPattern;
 import frc.robot.subsystems.leds.LedPatterns;
 import frc.robot.subsystems.leds.Leds.Sections;
-import org.littletonrobotics.junction.AutoLogOutput;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.internal.DriverStationBackend;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.hardware.led.LEDPattern;
+import org.wpilib.units.measure.AngularVelocity;
 
 /**
  * Robot state will hold all the global information that is shared across the subsystems, such as
  * leds or for the shooter to know if the system has a game piece in the robot.
  */
+@Logged
 public class RobotState {
+
+  // only Robot (same package) writes these, subsystems just read them
+  static boolean shooterIsShooting = false;
+  static boolean outtake = false;
+  static boolean shoot = false;
+  static boolean intake = false;
+  static boolean intakeRetract = false;
+  static AngularVelocity shooterSetpoint = RPM.zero();
+
+  public static boolean isShooterIsShooting() {
+    return shooterIsShooting;
+  }
+
+  public static boolean isOuttake() {
+    return outtake;
+  }
+
+  public static boolean isShoot() {
+    return shoot;
+  }
+
+  public static boolean isIntake() {
+    return intake;
+  }
+
+  public static boolean isIntakeRetract() {
+    return intakeRetract;
+  }
+
+  public static AngularVelocity getShooterSetpoint() {
+    return shooterSetpoint;
+  }
+
+  /** The singleton instance of the RobotState class. */
+  private static RobotState instance = null;
+
+  /** Set by the robot if the batter is less than 9V */
+  public boolean lowBatteryAlert = false;
+
+  public boolean PoseConfidence = false;
+  private Mode mode = Mode.OFF;
+
+  /**
+   * Ensures there is only a single instance of the Robot State class.
+   *
+   * @return the RobotState instance
+   */
+  public static RobotState getInstance() {
+    if (instance == null) {
+      instance = new RobotState();
+    }
+    return instance;
+  }
+
+  public void updateLEDState() {
+    // Emergency
+    if (DriverStationBackend.isEStopped()) {
+      mode = Mode.ESTOPPED;
+      return;
+    }
+    if (lowBatteryAlert) {
+      mode = Mode.LOW_BATTERY_ALERT;
+      return;
+    }
+
+    // Disabled
+    if (DriverStationBackend.isDisabled()) {
+      if (DriverStationBackend.getAlliance().isPresent()) {
+        if (DriverStationBackend.getAlliance().get() == Alliance.BLUE) {
+          mode = Mode.BLUE_ALLIANCE;
+        } else {
+          mode = Mode.RED_ALLIANCE;
+        }
+      } else {
+        mode = Mode.DISABLED;
+      }
+      return;
+    }
+
+    // Auto
+    if (DriverStationBackend.isAutonomous()) {
+      mode = Mode.AUTONOMOUS;
+      return;
+    }
+
+    // check combinations of shooter and indexer and intake states
+    if (intake && isShooterIsShooting()) {
+      mode = Mode.INTAKING_INDEXING_SHOOTING;
+      return;
+    } else if (isShooterIsShooting()) {
+      mode = Mode.INDEXING_SHOOTING;
+      return;
+    }
+
+    // Intake
+    if (intake) {
+      mode = Mode.INTAKING;
+      return;
+    }
+
+    if (shoot) {
+      mode = Mode.SHOOTER_SPINNING_UP;
+      return;
+    }
+
+    // Default
+    mode = Mode.DEFAULT;
+  }
 
   public enum Mode {
     // 2026 Specific
@@ -61,152 +173,9 @@ public class RobotState {
     public final LEDPattern ledPattern;
     public final Sections ledSection;
 
-    private Mode(LEDPattern ledPattern, Sections section) {
+    Mode(LEDPattern ledPattern, Sections section) {
       this.ledPattern = ledPattern;
       this.ledSection = section;
     }
-  }
-
-  public enum IntakePosition {
-    STOWED,
-    DEPLOYED,
-    MOVING_OUT,
-    MOVING_IN
-  }
-
-  public enum ClimberPosition {
-    STOWED,
-    DEPLOYED,
-    MOVING_OUT,
-    MOVING_IN
-  }
-
-  @AutoLogOutput(key = "RobotState/Mode")
-  private Mode mode = Mode.OFF;
-
-  /** Set by the robot if the batter is less than 9V */
-  @AutoLogOutput(key = "RobotState/LowBatteryAlert")
-  public boolean lowBatteryAlert = false;
-
-  @AutoLogOutput(key = "RobotState/PoseConfidence")
-  public boolean PoseConfidence = false;
-
-  @AutoLogOutput(key = "RobotState/Intaking")
-  public boolean intaking = false;
-
-  @AutoLogOutput(key = "RobotState/IntakePosition")
-  public IntakePosition intakePosition = IntakePosition.STOWED;
-
-  @AutoLogOutput(key = "RobotState/ClimberPosition")
-  public ClimberPosition climberPosition = ClimberPosition.STOWED;
-
-  @AutoLogOutput(key = "RobotState/IndexerHasFuel")
-  public boolean indexerHasFuel = false;
-
-  @AutoLogOutput(key = "RobotState/IndexerRunning")
-  public boolean indexerRunning = false;
-
-  @AutoLogOutput(key = "RobotState/ShooterAtSpeed")
-  public boolean shooterAtSpeed = false;
-
-  @AutoLogOutput(key = "RobotState/IsAlignedToHub")
-  public boolean isAlignedToHub = false;
-
-  @AutoLogOutput(key = "RobotState/ShooterSetpoint")
-  public double shooterSetpoint = 0.0;
-
-  /** The singleton instance of the RobotState class. */
-  private static RobotState instance = null;
-
-  /**
-   * Ensures there is only a single instance of the Robot State class.
-   *
-   * @return the RobotState instance
-   */
-  public static RobotState getInstance() {
-    if (instance == null) {
-      instance = new RobotState();
-    }
-    return instance;
-  }
-
-  public void updateLEDState() {
-    // Emergency
-    if (DriverStation.isEStopped()) {
-      mode = Mode.ESTOPPED;
-      return;
-    }
-    if (lowBatteryAlert) {
-      mode = Mode.LOW_BATTERY_ALERT;
-      return;
-    }
-
-    // Disabled
-    if (DriverStation.isDisabled()) {
-      if (DriverStation.getAlliance().isPresent()) {
-        if (DriverStation.getAlliance().get() == DriverStation.Alliance.Blue) {
-          mode = Mode.BLUE_ALLIANCE;
-        } else {
-          mode = Mode.RED_ALLIANCE;
-        }
-      } else {
-        mode = Mode.DISABLED;
-      }
-      return;
-    }
-
-    // Auto
-    if (DriverStation.isAutonomous()) {
-      mode = Mode.AUTONOMOUS;
-      return;
-    }
-
-    // check combinations of shooter and indexer and intaking states
-    if (intaking && indexerRunning && shooterAtSpeed) {
-      mode = Mode.INTAKING_INDEXING_SHOOTING;
-      return;
-    } else if (intaking && indexerRunning) {
-      mode = Mode.INTAKING_INDEXING;
-      return;
-    } else if (intaking && shooterAtSpeed) {
-      mode = Mode.INTAKING_SHOOTING;
-      return;
-    } else if (indexerRunning && shooterAtSpeed) {
-      mode = Mode.INDEXING_SHOOTING;
-      return;
-    }
-
-    // Intake
-    if (intaking) {
-      mode = Mode.INTAKING;
-      return;
-    } // else if (intakePosition == IntakePosition.MOVING_IN) {
-    // mode = Mode.INTAKE_MOVING_IN;
-    // return;
-    // } else if (intakePosition == IntakePosition.MOVING_OUT) {
-    //  mode = Mode.INTAKE_MOVING_OUT;
-    //  return;
-    // } else if (intakePosition == IntakePosition.DEPLOYED) {
-    //  mode = Mode.INTAKE_DEPLOYED;
-    //  return;
-    // } else if (intakePosition == IntakePosition.STOWED) {
-    //  mode = Mode.INTAKE_STOWED;
-    //  return;
-    // }
-
-    if (shooterAtSpeed) {
-      mode = Mode.SHOOTER_AT_SPEED;
-      return;
-    } else if (shooterSetpoint > 0.0) {
-      mode = Mode.SHOOTER_SPINNING_UP;
-      return;
-    }
-
-    // Default
-    mode = Mode.DEFAULT;
-  }
-
-  public Mode getMode() {
-    return mode;
   }
 }
