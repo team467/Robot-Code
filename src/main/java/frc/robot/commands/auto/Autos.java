@@ -1,40 +1,22 @@
 package frc.robot.commands.auto;
 
-import static edu.wpi.first.units.Units.Meters;
+import static org.wpilib.units.Units.Seconds;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.lib.utils.AllianceFlipUtil;
-import frc.robot.Orchestrator;
-import frc.robot.subsystems.drive.Drive;
-import frc.robot.subsystems.intake.Intake;
-import frc.robot.subsystems.intake.IntakeConstants;
-import frc.robot.subsystems.intake.rollers.IntakeRollers;
-import frc.robot.subsystems.shooter.Shooter;
+import frc.robot.Robot;
 import java.util.function.Supplier;
+import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.util.Units;
 
 /** Contains all autos */
 public class Autos {
 
-  /**
-   * A helper class that tracks poses needed for manual autos. It simplifies switching between left
-   * and right sides.
-   *
-   * @param intakeSimple The position to intake at
-   * @param overBumpAllianceAlt The position to go over the bump
-   * @param shootFromCorner The position to shoot at the hub from
-   */
-  public record AutoPositions(
-      Pose2d center,
-      Pose2d intakeSimple,
-      Pose2d overBumpNeutral,
-      Pose2d overBumpAlliance,
-      Pose2d overBumpAllianceAlt,
-      Pose2d shootFromCorner) {}
-
+  private static final Supplier<Pose2d> startAside =
+      () -> AllianceFlipUtil.apply(new Pose2d(4.295, 7.531, new Rotation2d(0.000)));
+  private static final Supplier<Pose2d> startBside =
+      () -> AllianceFlipUtil.apply(new Pose2d(4.295, 0.538, new Rotation2d(0.000)));
   // The necessary poses for autos on left side
   private final AutoPositions poseA =
       new AutoPositions(
@@ -48,7 +30,6 @@ public class Autos {
               3.086160182952881, 5.437880039215088, Rotation2d.fromDegrees(0)),
           /* shootFromCorner */ new Pose2d(
               3.086160182952881, 5.437880039215088, Rotation2d.fromRadians(-0.7553977556351216)));
-
   // The necessary poses for autos on right side
   private final AutoPositions poseB =
       new AutoPositions(
@@ -59,177 +40,51 @@ public class Autos {
           AllianceFlipUtil.reflectY(poseA.overBumpAllianceAlt),
           AllianceFlipUtil.reflectY(poseA.shootFromCorner));
 
-  // Relevant subsystems for the autos
-  private final Drive drive;
-  private final Orchestrator orchestrator;
-  private final Intake intake;
-  private final IntakeRollers rollers;
-  private final Shooter shooter;
-
-  /**
-   * Basic constructor, takes in all initialized subsystems and stores them
-   *
-   * @param drive Drive subsystem
-   * @param orchestrator Orchestrator subsystem
-   * @param intake Intake subsystem
-   * @param rollers Intake rollers subsystem
-   * @param shooter Shooter subsystem
-   */
-  public Autos(
-      Drive drive,
-      Orchestrator orchestrator,
-      Intake intake,
-      IntakeRollers rollers,
-      Shooter shooter) {
-    this.drive = drive;
-    this.orchestrator = orchestrator;
-    this.intake = intake;
-    this.rollers = rollers;
-    this.shooter = shooter;
-  }
-
-  private static final Supplier<Pose2d> depotPoseStopPoint =
-      () -> new Pose2d(1.7998201847076416, 5.983600616455078, Rotation2d.fromDegrees(180));
-  private static final Supplier<Pose2d> depotPose =
-      () -> new Pose2d(0.45501017570495605, 5.983600616455078, Rotation2d.fromDegrees(180));
-
   // pp
+  private final Robot r;
 
-  private static final Supplier<Pose2d> startAside =
-      () -> AllianceFlipUtil.apply(new Pose2d(4.295, 7.531, new Rotation2d(0.000)));
-  private static final Supplier<Pose2d> startBside =
-      () -> AllianceFlipUtil.apply(new Pose2d(4.295, 0.538, new Rotation2d(0.000)));
-  private static final Supplier<Pose2d> startDepot =
-      () -> AllianceFlipUtil.apply(new Pose2d(3.630, 5.844, new Rotation2d(0.000)));
-  private static final Supplier<Pose2d> center =
-      () -> AllianceFlipUtil.apply(new Pose2d(3.581, 4.027, Rotation2d.k180deg));
-
-  /**
-   * Helper function for a single cycle auto with a constant shooting speed
-   *
-   * @param path The pathplanner path file name to use
-   * @param startPose A supplier that returns that starting position of the robot for this path
-   * @return A command that follows the path and shoots
-   */
-  private Command ppCycle(String path, Supplier<Pose2d> startPose) {
-    return Commands.sequence(
-        Commands.runOnce(() -> drive.setPose(startPose.get())),
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS).withTimeout(5.5),
-                orchestrator.spinUpShooterHub())
-            .withTimeout(14.5),
-        orchestrator.aimToHub().withTimeout(2.5),
-        Commands.parallel(orchestrator.spinUpShooter(1215), orchestrator.feedUp()).withTimeout(2.5),
-        Commands.parallel(
-            intake.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS),
-            orchestrator.spinUpShooter(1214),
-            orchestrator.feedUp()));
-  }
-
-  private Command ppCycleConnect(String path) {
-    return Commands.sequence(
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS).withTimeout(5.5),
-                orchestrator.spinUpShooterHub())
-            .withTimeout(14.5),
-        orchestrator.aimToHub().withTimeout(2.5),
-        Commands.parallel(orchestrator.spinUpShooter(1215), orchestrator.feedUp()).withTimeout(2.5),
-        Commands.parallel(
-            intake.extendToAngleAndIntake(IntakeConstants.COLLAPSE_POS),
-            orchestrator.spinUpShooter(1214),
-            orchestrator.feedUp()));
+  /** Basic constructor, takes in all initialized subsystems and stores them */
+  public Autos(Robot r) {
+    this.r = r;
   }
 
   /**
    * Helper function for a single cycle auto that uses shooter regression to shoot into the hub
    *
    * @param path The pathplanner path file name to use
-   * @param startPose A Supplier that returns the starting position of the robot for this path
    * @return A command that follows the path and shoots
    */
-  private Command ppCycleRegression(String path, Supplier<Pose2d> startPose) {
-    return Commands.sequence(
-        Commands.runOnce(() -> drive.setPose(startPose.get())),
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS).withTimeout(5.5),
-                Commands.waitSeconds(5.7)
-                    .andThen(orchestrator.spinUpShooterDistance(() -> Meters.of(2.769))))
-            .withTimeout(15.5),
-        Commands.deadline(
-                orchestrator.aimToHub().withTimeout(1).withTimeout(2.5),
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()))
-            .andThen(
-                Commands.parallel(
-                        Commands.waitSeconds(0.4).andThen(intake.slowlyBringInIntake()),
-                        orchestrator.aimToHub().withTimeout(1).repeatedly(),
-                        orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                        Commands.waitSeconds(0.4).andThen(orchestrator.feedUp()))
-                    .withTimeout(1.6)));
-  }
+  private Command ppCycleRegression(String path) {
+    return Command.noRequirements(
+            coro -> {
+              coro.awaitAny(
+                  r.followPath(path),
+                  Command.noRequirements(
+                          coro2 -> {
+                            r.intake();
+                            coro2.wait(Seconds.of(5));
+                            r.shootManual();
+                            while (true) {
+                              coro2.yield();
+                            }
+                          })
+                      .whenCanceled(() -> {
+                        r.stopIntaking();
+                        r.stopShooting();
+                      })
+                      .named("Auto Intake & Shooter Spinup"));
 
-  private Command ppCycleRegressionCustom(
-      String path, Supplier<Pose2d> startPose, double endDistance) {
-    return Commands.sequence(
-        Commands.runOnce(() -> drive.setPose(startPose.get())),
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake
-                    .extendToAngleAndIntake(IntakeConstants.FUNNEL_POS)
-                    .withTimeout(4.5)
-                    .andThen(intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-                Commands.waitSeconds(5.7)
-                    .andThen(orchestrator.spinUpShooterDistance(() -> Meters.of(endDistance))))
-            .withTimeout(15.5),
-        Commands.deadline(
-                orchestrator.aimToHub().withTimeout(1).withTimeout(2.5),
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()))
-            .andThen(
-                Commands.parallel(
-                        Commands.waitSeconds(0.4).andThen(intake.slowlyBringInIntake()),
-                        orchestrator.aimToHub().withTimeout(1).repeatedly(),
-                        orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                        Commands.waitSeconds(0.4).andThen(orchestrator.feedUp()))
-                    .withTimeout(1.6)));
-  }
-
-  private Command ppCycleRegressionDepo(String path) {
-    return Commands.sequence(
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS),
-                orchestrator.spinUpShooterDistance(() -> Meters.of(3.185)))
-            .withTimeout(14.5),
-        Commands.deadline(
-                orchestrator.aimToHub().withTimeout(1).withTimeout(2.5),
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()))
-            .andThen(
-                Commands.parallel(
-                    Commands.waitSeconds(0.9).andThen(intake.slowlyBringInIntake()),
-                    orchestrator.aimToHub().withTimeout(1).repeatedly(),
-                    orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                    Commands.waitSeconds(0.9).andThen(orchestrator.feedUp()))));
-  }
-
-  private Command ppCycleRegressionConnect(String path) {
-    return Commands.sequence(
-        Commands.deadline(
-                drive.getAutonomousCommand(path),
-                intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS).withTimeout(5.5),
-                Commands.waitSeconds(5.5)
-                    .andThen(orchestrator.spinUpShooterDistance(() -> Meters.of(2.869))))
-            .withTimeout(14.5),
-        Commands.deadline(
-                orchestrator.aimToHub().withTimeout(1).withTimeout(2.5),
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()))
-            .andThen(
-                Commands.parallel(
-                    Commands.waitSeconds(0.7).andThen(intake.slowlyBringInIntake()),
-                    orchestrator.aimToHub().withTimeout(1).repeatedly(),
-                    orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                    Commands.waitSeconds(0.4).andThen(orchestrator.feedUp()))));
+              coro.await(
+                  Command.noRequirements(
+                          coro2 -> {
+                            r.shoot();
+                            coro2.wait(Seconds.of(2.6));
+                          })
+                      .whenCanceled(r::stopShooting)
+                      .named("Shoot")
+                      .withTimeout(Seconds.of(2.6)));
+            })
+        .named("ppCycleRegression");
   }
 
   /**
@@ -243,34 +98,14 @@ public class Autos {
    * @return A command that follows the paths and shoots
    */
   private Command pp2CycleRegression(String path1, String path2, Supplier<Pose2d> startPose) {
-    return ppCycleRegression(path1, startPose)
-        .withTimeout(14.5)
-        .andThen(orchestrator.stopShootingAuto().withTimeout(0.1))
-        .andThen(ppCycleRegressionConnect(path2));
-  }
-
-  /** Depot Auto */
-  public Command ppDepot() {
-    return Commands.sequence(EightBalls().withTimeout(8.2), ppCycleRegressionDepo("Depot+Outpost"));
-  }
-  ;
-
-  /**
-   * Left side pathplanner auto for a single cycle with fixed shooting distance
-   *
-   * @return A command that executes the auto
-   */
-  public Command ppACycleLeft() {
-    return ppCycle("A-Cycle-LeftSweep", startAside);
-  }
-
-  /**
-   * Right side pathplanner auto for a single cycle with fixed shooting distance
-   *
-   * @return A command that executes the auto
-   */
-  public Command ppBCycleRight() {
-    return ppCycle("B-Cycle-RightSweep", startBside);
+    return Command.noRequirements(
+            coro -> {
+              r.initPose(startPose.get());
+              coro.await(ppCycleRegression(path1).withTimeout(Seconds.of(14.5)));
+              r.stopShooting();
+              coro.await(ppCycleRegression(path2));
+            })
+        .named("PP 2 Cycle Regression");
   }
 
   /**
@@ -292,28 +127,6 @@ public class Autos {
   }
 
   /**
-   * Right side pathplanner auto for a single cycle that supports any shooting distance
-   *
-   * @return A command that executes the auto
-   */
-  public Command ppBCycleRightRegression() {
-    return ppCycleRegression("B-Cycle-RightSweep", startBside);
-  }
-
-  /**
-   * Left side pathplanner auto for a single cycle that supports any shooting distance
-   *
-   * @return A command that executes the auto
-   */
-  public Command ppACycleLeftRegression() {
-    return ppCycleRegression("A-Cycle-LeftSweep", startAside);
-  }
-
-  public Command ppDepotOutpost() {
-    return ppCycleRegressionCustom("Depot+Outpost", center, 4.285);
-  }
-
-  /**
    * Gets relevant poses for the autos
    *
    * @param isA Whether to get the poses for A path or B path (true for A, false for B)
@@ -327,164 +140,35 @@ public class Autos {
   }
 
   /**
-   * A helper function for a manual, straightDriveToPose auto that does one cycle with support for
-   * any shooting distance
-   *
-   * @param isA Whether to get the poses for A path or B path (true for A, false for B)
-   * @return A command that calls the auto
-   */
-  private Command ccManualAuto(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return Commands.sequence(
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.intakeSimple)).withTimeout(5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.overBumpAllianceAlt))
-            .withTimeout(5),
-        rollers.stopIntakeCommand().withTimeout(0.05),
-        Commands.deadline(
-            orchestrator.driveToHub().withTimeout(3), orchestrator.spinUpShooterHub()),
-        Commands.parallel(
-            orchestrator.spinUpShooterHub(),
-            orchestrator.feedUp(),
-            Commands.waitSeconds(2).andThen(intake.extendToAngleAndIntake(0.0))));
-  }
-
-  /**
-   * Left side straight drive to pose auto that does one cycle with support for any shooting
-   * distance
-   *
-   * @return A command that calls the auto
-   */
-  public Command ACCManualAuto() {
-    return ccManualAuto(true);
-  }
-
-  /**
-   * Right side straight drive to pose auto that does one cycle with support for any shooting
-   * distance
-   *
-   * @return A command that calls the auto
-   */
-  public Command BCCManualAuto() {
-    return ccManualAuto(false);
-  }
-
-  /**
-   * A helper function for a manual, straightDriveToPose auto that does one cycle with fixed
-   * shooting distance
-   *
-   * @param isA Whether to get the poses for A path or B path (true for A, false for B)
-   * @return A command that calls the auto
-   */
-  private Command ccManualAutoAlt(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return Commands.sequence(
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.intakeSimple)).withTimeout(5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.overBumpAllianceAlt))
-            .withTimeout(3.5),
-        rollers.stopIntakeCommand().withTimeout(0.05),
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.shootFromCorner))
-                .withTimeout(2),
-            orchestrator.spinUpShooter(1240)),
-        Commands.parallel(
-            orchestrator.spinUpShooter(1240),
-            orchestrator.feedUp(),
-            Commands.waitSeconds(2).andThen(intake.extendToAngleAndIntake(0.0))));
-  }
-
-  /**
-   * Left side straight drive to pose auto that does one cycle with fixed shooting distance
-   *
-   * @return A command that calls the auto
-   */
-  public Command ACCManuelAutoAlt() {
-    return ccManualAutoAlt(true);
-  }
-
-  /**
-   * Right side straight drive to pose auto that does one cycle with fixed shooting distance
-   *
-   * @return A command that calls the auto
-   */
-  public Command BCCManuelAutoAlt() {
-    return ccManualAutoAlt(false);
-  }
-
-  /**
-   * A helper function for a manual, straightDriveToPose auto that does one cycle with fixed
-   * shooting distance and then goes back to pick up more balls from the center.
-   *
-   * @param isA Whether to get the poses for A path or B path (true for A, false for B)
-   * @return A command that calls the auto
-   */
-  private Command ccManualAutoOverBump(boolean isA) {
-    AutoPositions poses = getPoses(isA);
-
-    return Commands.sequence(
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.intakeSimple)).withTimeout(5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)),
-        new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.overBumpAllianceAlt))
-            .withTimeout(3.5),
-        rollers.stopIntakeCommand().withTimeout(0.05),
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.shootFromCorner))
-                .withTimeout(2),
-            orchestrator.spinUpShooter(1250)),
-        Commands.deadline(
-            Commands.waitSeconds(5),
-            orchestrator.spinUpShooter(1250),
-            orchestrator.feedUp(),
-            Commands.waitSeconds(2).andThen(intake.extendToAngleAndIntake(0.0))),
-        rollers.stopIntakeCommand().withTimeout(0.05),
-        shooter.stop(),
-        new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.overBumpAllianceAlt))
-            .withTimeout(2),
-        Commands.deadline(
-            new DriveToPose(drive, () -> AllianceFlipUtil.apply(poses.intakeSimple))
-                .withTimeout(3.5),
-            intake.extendToAngleAndIntake(IntakeConstants.EXTEND_POS)));
-  }
-
-  /**
-   * Left side straight drive to pose auto that does one cycle with fixed shooting distance and then
-   * goes back to pick up more balls from the center.
-   *
-   * @return A command that cals the auto
-   */
-  public Command ACCManualAutoOverBump() {
-    return ccManualAutoOverBump(true);
-  }
-
-  /**
-   * Right side straight drive to pose auto that does one cycle with fixed shooting distance and
-   * then goes back to pick up more balls from the center.
-   *
-   * @return A command that cals the auto
-   */
-  public Command BCCManualAutoOverBump() {
-    return ccManualAutoOverBump(false);
-  }
-
-  /**
    * Center auto that shoots the 8 balls we preload with and nothing else
    *
    * @return A command that calls the auto
    */
-  public Command EightBalls() {
-    return Commands.sequence(
-        Commands.deadline(
-            orchestrator.driveToHub().withTimeout(3.0),
-            orchestrator.spinUpShooterDistance(orchestrator.getHubDistance())),
-        Commands.parallel(
-                orchestrator.spinUpShooterDistance(orchestrator.getHubDistance()),
-                Commands.waitSeconds(1).andThen(orchestrator.feedUp()))
-            .withTimeout(5.2));
+  public Command eightBalls() {
+    return Command.noRequirements(
+            coro -> {
+              r.shoot();
+
+              coro.wait(Seconds.of(3));
+
+              r.stopShooting();
+            })
+        .named("Eight Balls Auto");
   }
+
+  /**
+   * A helper class that tracks poses needed for manual autos. It simplifies switching between left
+   * and right sides.
+   *
+   * @param intakeSimple The position to intake at
+   * @param overBumpAllianceAlt The position to go over the bump
+   * @param shootFromCorner The position to shoot at the hub from
+   */
+  public record AutoPositions(
+      Pose2d center,
+      Pose2d intakeSimple,
+      Pose2d overBumpNeutral,
+      Pose2d overBumpAlliance,
+      Pose2d overBumpAllianceAlt,
+      Pose2d shootFromCorner) {}
 }

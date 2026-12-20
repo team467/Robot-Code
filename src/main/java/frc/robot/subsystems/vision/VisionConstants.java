@@ -1,28 +1,45 @@
 package frc.robot.subsystems.vision;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.math.util.Units;
+import static org.wpilib.units.Units.Seconds;
+
 import frc.robot.FieldConstants;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Time;
 
 public class VisionConstants {
-  // AprilTag layout
-  public static AprilTagFieldLayout aprilTagLayout =
-      FieldConstants.AprilTagLayoutType.OFFICIAL.getLayout();
 
+  private static final Rotation3d RotationCorrection =
+      new Rotation3d(0, 0, Math.PI / 2); // 90 degree roation around z-axis
+  // AprilTag layout
+  public static Field aprilTagLayout = FieldConstants.AprilTagLayoutType.OFFICIAL.getLayout();
   // Camera names, must match names configured on coprocessor
   public static String camera0Name = "camera_0";
   public static String camera1Name = "camera_1";
   public static String camera2Name = "camera_2";
-  public static String camera3Name = "camera_3";
-
+  public static int numCameras = 3;
+  public static String[] cameraNames = new String[] {camera0Name, camera1Name, camera2Name};
   // Robot to camera transforms
   // (Not used by Limelight, configure in web UI instead)
-
-  private static Rotation3d RotationCorrection =
-      new Rotation3d(0, 0, Math.PI / 2); // 90 degree roation around z-axis
+  public static Time timestampThreshold = Seconds.of(0.25);
+  // Basic filtering thresholds
+  public static double maxAmbiguity = 0.3;
+  public static double maxZError = 0.75;
+  // Standard deviation baselines, for 1 meter distance and 1 tag
+  // (Adjusted automatically based on distance and # of tags)
+  public static double linearStdDevBaseline = 0.15; // Meters
+  public static double angularStdDevBaseline = 0.25; // Radians
+  // Standard deviation multipliers for each camera
+  // (Adjust to trust some cameras more than others)
+  public static double[] cameraStdDevFactors =
+      new double[] {
+        1.0, // Camera 0
+        1.0, // Camera 1
+        1.0, // CAMERA 2
+      };
   public static Transform3d robotToCamera0 =
       new Transform3d(
           new Translation3d(
@@ -33,7 +50,8 @@ public class VisionConstants {
           new Rotation3d(
               Units.degreesToRadians(0.0),
               Units.degreesToRadians(0.0),
-              Units.degreesToRadians(201.229)));
+              Units.degreesToRadians(-158.771)));
+  // PhotonEstimator strategy
   public static Transform3d robotToCamera1 =
       new Transform3d(
           new Translation3d(
@@ -45,7 +63,6 @@ public class VisionConstants {
               Units.degreesToRadians(0.0),
               Units.degreesToRadians(0.0),
               Units.degreesToRadians(158.771)));
-
   public static Transform3d robotToCamera2 =
       new Transform3d( // rear right camera
           new Translation3d(
@@ -55,23 +72,6 @@ public class VisionConstants {
               .rotateBy(RotationCorrection),
           new Rotation3d(
               Units.degreesToRadians(0), Units.degreesToRadians(-30), Units.degreesToRadians(0)));
-
-  // Basic filtering thresholds
-  public static double maxAmbiguity = 0.3;
-  public static double maxZError = 0.75;
-  // PhotonEstimator strategy
-
-  // Standard deviation baselines, for 1 meter distance and 1 tag
-  // (Adjusted automatically based on distance and # of tags)
-  public static double linearStdDevBaseline = 0.15; // Meters
-  public static double angularStdDevBaseline = 0.25; // Radians
-
-  // Standard deviation multipliers for each camera
-  // (Adjust to trust some cameras more than others)
-  public static double[] cameraStdDevFactors =
-      new double[] {
-        1.0, // Camera 0
-        1.0, // Camera 1
-        1.0, // CAMERA 2
-      };
+  public static Transform3d[] robotToCameras =
+      new Transform3d[] {robotToCamera0, robotToCamera1, robotToCamera2};
 }

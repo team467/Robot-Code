@@ -1,5 +1,5 @@
 {
-  "tags": [
+  "field-tags": [
     {
       "ID": 1,
       "pose": {
@@ -577,7 +577,7 @@
       }
     }
   ],
-  "field": {
+  "field-dimensions": {
     "length": 16.541,
     "width": 8.069
   }

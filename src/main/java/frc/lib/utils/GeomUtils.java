@@ -1,10 +1,10 @@
 package frc.lib.utils;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Twist2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Twist2d;
 
 public class GeomUtils {
 
@@ -108,14 +108,14 @@ public class GeomUtils {
    *     parameter is returned directly. For t more than or equal to 1, the "rhs" parameter is
    *     returned directly.
    */
-  public static Pose2d interpolate(Pose2d lhs, Pose2d rhs, double t) {
-    if (t <= 0) {
-      return lhs;
-    } else if (t >= 1) {
-      return rhs;
-    }
-    Twist2d twist = lhs.log(rhs);
-    Twist2d scaled = new Twist2d(twist.dx * t, twist.dy * t, twist.dtheta * t);
-    return lhs.exp(scaled);
-  }
+  //  public static Pose2d interpolate(Pose2d lhs, Pose2d rhs, double t) {
+  //    if (t <= 0) {
+  //      return lhs;
+  //    } else if (t >= 1) {
+  //      return rhs;
+  //    }
+  //    Twist2d twist = lhs.log(rhs);
+  //    Twist2d scaled = new Twist2d(twist.dx * t, twist.dy * t, twist.dtheta * t);
+  //    return lhs.exp(scaled);
+  //  }
 }
