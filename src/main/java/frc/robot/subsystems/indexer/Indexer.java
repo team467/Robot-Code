@@ -1,9 +1,11 @@
 package frc.robot.subsystems.indexer;
 
+import static frc.robot.subsystems.indexer.IndexerConstants.CURRENT_LIMIT;
 import static frc.robot.subsystems.indexer.IndexerConstants.FEEDUP_VOLT;
-import static org.wpilib.units.Units.Amps;
+import static frc.robot.subsystems.indexer.IndexerConstants.MOTOR_INVERTED;
 
 import frc.lib.mechanisms.flywheels.SparkFlywheel;
+import frc.lib.utils.TunableWatcher;
 import frc.robot.Schematic;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.hardware.bus.CANPort;
@@ -12,6 +14,21 @@ import org.wpilib.hardware.bus.CANPort;
 public class Indexer extends SparkFlywheel {
 
   public Indexer() {
-    super("Indexer", CANPort.CAN_D0, Schematic.indexerFeedupCanId, false, FEEDUP_VOLT, Amps.of(12));
+    super(
+        "Indexer",
+        CANPort.CAN_D0,
+        Schematic.indexerFeedupCanId,
+        MOTOR_INVERTED,
+        FEEDUP_VOLT,
+        CURRENT_LIMIT
+    );
+
+    TunableWatcher.registerTunableWatcher(
+        IndexerConstants.class,
+        () ->
+            reconfigure(
+                MOTOR_INVERTED,
+                FEEDUP_VOLT,
+                CURRENT_LIMIT));
   }
 }
