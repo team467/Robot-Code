@@ -16,7 +16,7 @@ public class Constants {
           RobotType.ROBOT_2026_COMP, "/media/sda1",
           RobotType.ROBOT_2025_COMP, "/media/sda1");
   // Change this temporarily to override the RobotType, e.g. RobotType.ROBOT_SIMBOT
-  private static final RobotType ROBOT_TYPE_OVERRIDE = RobotType.ROBOT_SIMBOT;
+  private static final RobotType ROBOT_TYPE_OVERRIDE = null;
   private static final String ROBOT_FILENAME = "/home/lvuser/robot";
   public static boolean disableHAL = false;
   private static RobotType cachedRobotTypeFromRoborio = RobotType.ROBOT_SIMBOT;
@@ -89,7 +89,9 @@ public class Constants {
     disableHAL = true;
   }
 
-  /** Checks whether the robot the correct robot is selected when deploying. */
+  /**
+   * Checks whether the robot the correct robot is selected when deploying.
+   */
   static void main(String... args) {
     if (ROBOT_TYPE_OVERRIDE == RobotType.ROBOT_SIMBOT) {
       System.err.println("Cannot deploy, invalid robot selected: " + ROBOT_TYPE_OVERRIDE);

@@ -87,11 +87,7 @@ public class Robot extends OpModeRobot {
   private final Timer canErrorTimer = new Timer();
   private final Alert canErrorAlert =
       new Alert("Init Alerts", "CAN errors detected, robot may not be controllable.", Level.HIGH);
-  private final Alert lowBatteryAlert =
-      new Alert(
-          "Init Alerts",
-          "Battery voltage is very low, consider turning off the robot or replacing the battery.",
-          Level.MEDIUM);
+
   // Controller
   private final CommandGamepad driverController = new CommandGamepad(0);
   private final Zone zone1;
@@ -198,7 +194,8 @@ public class Robot extends OpModeRobot {
           shooter = new Shooter();
           drive =
               new Drive(
-                  new GyroIO() {},
+                  new GyroIO() {
+                  },
                   new ModuleIOSim(),
                   new ModuleIOSim(),
                   new ModuleIOSim(),
@@ -210,7 +207,8 @@ public class Robot extends OpModeRobot {
           indexer = new Indexer();
         }
 
-        case ROBOT_BRIEFCASE -> {}
+        case ROBOT_BRIEFCASE -> {
+        }
       }
     }
 
@@ -288,7 +286,7 @@ public class Robot extends OpModeRobot {
           if (classInfo.hasAnnotation(Tunable.class.getName())) {
             for (var fieldInfo : classInfo.getFieldInfo()) {
               String displayName;
-              Unit unit = null;
+              Unit unit;
               Class<?> fieldOwner = Class.forName(classInfo.getName());
               Field field = fieldOwner.getDeclaredField(fieldInfo.getName());
               field.setAccessible(true);
@@ -408,30 +406,27 @@ public class Robot extends OpModeRobot {
         switch (getCurrentZone()) {
           case NONE -> RPM.zero();
           case ZONE_1 -> Shooter.calculateSetpoint(getHubDistance());
-          case ZONE_2 ->
-              (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
-                  ? Shooter.calculateSetpoint(
-                      Meters.of(
-                          AllianceFlipUtil.apply(BBumpClosePose)
-                              .getTranslation()
-                              .getDistance((drive.getPose().getTranslation()))))
-                  : Shooter.calculateSetpoint(
-                      Meters.of(
-                          AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
-                              .getTranslation()
-                              .getDistance(drive.getPose().getTranslation())));
-          case ZONE_3 ->
-              Shooter.calculateSetpoint(
+          case ZONE_2 -> (allianceY.getAsDouble() > FieldConstants.fieldWidth / 2)
+              ? Shooter.calculateSetpoint(
+              Meters.of(
+                  AllianceFlipUtil.apply(BBumpClosePose)
+                      .getTranslation()
+                      .getDistance((drive.getPose().getTranslation()))))
+              : Shooter.calculateSetpoint(
                   Meters.of(
-                      AllianceFlipUtil.apply(BBumpFarPose)
+                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))
                           .getTranslation()
                           .getDistance(drive.getPose().getTranslation())));
-          case ZONE_4 ->
-              Shooter.calculateSetpoint(
-                  Meters.of(
-                      AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
-                          .getTranslation()
-                          .getDistance(drive.getPose().getTranslation())));
+          case ZONE_3 -> Shooter.calculateSetpoint(
+              Meters.of(
+                  AllianceFlipUtil.apply(BBumpFarPose)
+                      .getTranslation()
+                      .getDistance(drive.getPose().getTranslation())));
+          case ZONE_4 -> Shooter.calculateSetpoint(
+              Meters.of(
+                  AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))
+                      .getTranslation()
+                      .getDistance(drive.getPose().getTranslation())));
         });
   }
 
@@ -455,16 +450,15 @@ public class Robot extends OpModeRobot {
                                 AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpClosePose))));
                   }
                 }
-                case ZONE_3 ->
-                    coro.await(
-                        new RotateToOrientation().get(drive, AllianceFlipUtil.apply(BBumpFarPose)));
-                case ZONE_4 ->
-                    coro.await(
-                        new RotateToOrientation()
-                            .get(
-                                drive,
-                                AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
-                case NONE -> {}
+                case ZONE_3 -> coro.await(
+                    new RotateToOrientation().get(drive, AllianceFlipUtil.apply(BBumpFarPose)));
+                case ZONE_4 -> coro.await(
+                    new RotateToOrientation()
+                        .get(
+                            drive,
+                            AllianceFlipUtil.apply(AllianceFlipUtil.reflectY(BBumpFarPose))));
+                case NONE -> {
+                }
               }
             })
         .named("Zone Based Aim");
@@ -554,7 +548,9 @@ public class Robot extends OpModeRobot {
                         .get()));
   }
 
-  /** This function is called periodically during all modes. */
+  /**
+   * This function is called periodically during all modes.
+   */
   @Override
   public void robotPeriodic() {
     long periodicBeforeStart = RobotController.getMonotonicTime();

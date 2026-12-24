@@ -44,8 +44,8 @@ public class TunableWatcher implements Runnable {
       MethodHandle setter = lookup.unreflectSetter(field);
       MethodHandle getter = lookup.unreflectGetter(field);
 
-      if (defaultValue instanceof Measure value) {
-        tunables.add(
+      switch (defaultValue) {
+        case Measure value -> tunables.add(
             new Tunable(
                 parent,
                 fieldName,
@@ -55,30 +55,27 @@ public class TunableWatcher implements Runnable {
                 setter,
                 getter,
                 defaultValue));
-      } else if (defaultValue instanceof Integer) {
-        tunables.add(
+        case Integer i -> tunables.add(
             new Tunable(
                 parent,
                 fieldName,
-                new LoggedNetworkNumber("/Tunables/" + displayName, (Integer) defaultValue),
+                new LoggedNetworkNumber("/Tunables/" + displayName, i),
                 type,
                 unit,
                 setter,
                 getter,
                 defaultValue));
-      } else if (defaultValue instanceof Boolean) {
-        tunables.add(
+        case Boolean b -> tunables.add(
             new Tunable(
                 parent,
                 fieldName,
-                new LoggedNetworkBoolean("/Tunables/" + displayName, (Boolean) defaultValue),
+                new LoggedNetworkBoolean("/Tunables/" + displayName, b),
                 type,
                 unit,
                 setter,
                 getter,
                 defaultValue));
-      } else {
-        tunables.add(
+        default -> tunables.add(
             new Tunable(
                 parent,
                 fieldName,
