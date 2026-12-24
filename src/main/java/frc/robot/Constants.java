@@ -19,7 +19,7 @@ public class Constants {
   private static final RobotType ROBOT_TYPE_OVERRIDE = RobotType.ROBOT_SIMBOT;
   private static final String ROBOT_FILENAME = "/home/lvuser/robot";
   public static boolean disableHAL = false;
-  private static RobotType cachedRobotTypeFromRoborio = null;
+  private static RobotType cachedRobotTypeFromRoborio = RobotType.ROBOT_SIMBOT;
 
   public static RobotType getRobot() {
     if (RobotBase.isSimulation() && Boolean.getBoolean("frc.shooterSim")) {

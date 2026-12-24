@@ -64,7 +64,7 @@ public class SparkFlywheel extends SubsystemBase {
   }
 
   public Command run() {
-    return run(_ -> spark.setVoltage(runVolts.in(Volts))).named(name + " Run");
+    return runRepeatedly(() -> spark.setVoltage(runVolts.in(Volts))).named(name + " Run");
   }
 
   public Command reverse() {

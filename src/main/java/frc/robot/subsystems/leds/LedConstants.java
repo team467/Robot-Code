@@ -3,6 +3,7 @@ package frc.robot.subsystems.leds;
 import frc.robot.Constants;
 
 public class LedConstants {
+
   public static final int LED_CHANNEL;
   public static final int LED_COUNT;
 
@@ -47,11 +48,11 @@ public class LedConstants {
         LED_COUNT = 14;
       }
       case ROBOT_2026_COMP -> {
-        LED_CHANNEL = 0;
+        LED_CHANNEL = 1;
         LED_COUNT = FULL_LENGTH;
       }
       default -> {
-        LED_CHANNEL = 0;
+        LED_CHANNEL = 1;
         LED_COUNT = 0;
       }
     }

@@ -493,11 +493,15 @@ public class Robot extends OpModeRobot {
     return intake.intake();
   }
 
+  public Command index() {
+    return indexer.run();
+  }
+
   public Command shoot() {
     return Command.noRequirements(
             coro -> {
               coro.await(zoneBasedAim());
-              coro.fork(zoneBasedShooter());
+              coro.fork(zoneBasedShooter(), indexer.run());
               coro.park();
             })
         .named("Shoot");

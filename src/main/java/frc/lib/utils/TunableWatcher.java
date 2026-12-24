@@ -13,7 +13,6 @@ import java.util.Set;
 import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.littletonrobotics.junction.networktables.LoggedNetworkInput;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
-import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.units.Measure;
 import org.wpilib.units.Unit;
 
@@ -33,7 +32,6 @@ public class TunableWatcher implements Runnable {
       Class<?> type,
       Optional<Unit> unit,
       Object defaultValue) {
-    DriverStationErrors.reportWarning("Add tunable called", false);
     if (unit.isEmpty() && defaultValue instanceof Measure) {
       throw new RuntimeException("Units must be provided when using a Measure tunable");
     }
@@ -44,6 +42,7 @@ public class TunableWatcher implements Runnable {
 
       MethodHandles.Lookup lookup = MethodHandles.lookup();
       MethodHandle setter = lookup.unreflectSetter(field);
+      MethodHandle getter = lookup.unreflectGetter(field);
 
       if (defaultValue instanceof Measure value) {
         tunables.add(
@@ -54,6 +53,7 @@ public class TunableWatcher implements Runnable {
                 type,
                 unit,
                 setter,
+                getter,
                 defaultValue));
       } else if (defaultValue instanceof Integer) {
         tunables.add(
@@ -64,6 +64,7 @@ public class TunableWatcher implements Runnable {
                 type,
                 unit,
                 setter,
+                getter,
                 defaultValue));
       } else if (defaultValue instanceof Boolean) {
         tunables.add(
@@ -74,6 +75,7 @@ public class TunableWatcher implements Runnable {
                 type,
                 unit,
                 setter,
+                getter,
                 defaultValue));
       } else {
         tunables.add(
@@ -84,6 +86,7 @@ public class TunableWatcher implements Runnable {
                 type,
                 unit,
                 setter,
+                getter,
                 defaultValue));
       }
     } catch (NoSuchFieldException | IllegalAccessException e) {
@@ -101,18 +104,24 @@ public class TunableWatcher implements Runnable {
             double value = source.get();
             if (tunable.setter.type().parameterType(0).equals(int.class)) {
               tunable.setter.invoke((int) value);
+              tunable.value = tunable.getter.invoke();
+              changedClasses.add(tunable.parent);
             } else if (Measure.class.isAssignableFrom(tunable.type)) {
               if (!tunable.value.equals(tunable.unit.get().of(value))) {
                 tunable.setter.invoke(tunable.unit.get().of(value));
+                tunable.value = tunable.getter.invoke();
                 changedClasses.add(tunable.parent);
               }
             } else {
               tunable.setter.invoke(value);
+              tunable.value = tunable.getter.invoke();
+              changedClasses.add(tunable.parent);
             }
           } else if (tunable.source instanceof LoggedNetworkBoolean source) {
             boolean value = source.get();
             if (!tunable.value.equals(value)) {
               tunable.setter.invoke(value);
+              tunable.value = tunable.getter.invoke();
               changedClasses.add(tunable.parent);
             }
           }
@@ -139,6 +148,7 @@ public class TunableWatcher implements Runnable {
     public Class<?> type;
     public Optional<Unit> unit;
     public MethodHandle setter;
+    public MethodHandle getter;
     public Object value;
 
     public Tunable(
@@ -148,6 +158,7 @@ public class TunableWatcher implements Runnable {
         Class<?> type,
         Optional<Unit> unit,
         MethodHandle setter,
+        MethodHandle getter,
         Object value) {
       this.parent = parent;
       this.name = name;
@@ -155,6 +166,7 @@ public class TunableWatcher implements Runnable {
       this.type = type;
       this.unit = unit;
       this.setter = setter;
+      this.getter = getter;
       this.value = value;
     }
   }
